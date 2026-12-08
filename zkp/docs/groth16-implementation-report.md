@@ -3,7 +3,7 @@
 - **Module:** `zkp/lib/groth/groth.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
-  - `aiken check` 3/3 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 89/89 across the package)
+  - `aiken check` 3/3 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 93/93 across the package)
   - `aiken fmt` clean
   - `aiken build` succeeds
 
@@ -22,7 +22,7 @@ This report covers the implementation as it stands: what was built, how it works
 | `lib/groth` | Groth16 | Trusted, circuit-specific | Pairings (`bls12_381_miller_loop`, `bls12_381_final_verify`) |
 | `lib/plonk` | PLONK | Universal, trusted | Kate commitments, permutation argument |
 | `lib/bullet` | Bulletproofs | Public, trustless | Discrete-log / Pedersen commitments, no pairings |
-| `lib/common` | — | — | Shared constants, hashing and sums, affine point checks, the public-input check |
+| `lib/common` | — | — | Shared constants, hashing and sums, affine point checks, the public-input and proof-scalar range checks |
 
 Groth16 sits at the opposite end of the setup-trust spectrum from Bulletproofs: it requires the smallest, cheapest verifier of the three (four pairings, no polynomial commitments, no vector openings) at the cost of a per-circuit trusted ceremony that must be run and attested to outside this codebase.
 
