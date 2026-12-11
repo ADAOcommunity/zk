@@ -21,6 +21,7 @@ docs/
   plonk-implementation-report.md          "
   bulletproofs-implementation-report.md   "
   test-fixtures.md                      Where the Groth16 and PLONK test vectors came from
+  usage.md                              Install, examples, reference and troubleshooting
 ```
 
 ## Working with this package

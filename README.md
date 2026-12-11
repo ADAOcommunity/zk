@@ -79,9 +79,60 @@ Wishlist:
 
 ### Prerequisites
 
-- Aiken development environment
-- Familiarity with ZKP systems
-- Understanding of Cardano smart contracts
+- [Aiken](https://aiken-lang.org) v1.1.21, the version CI pins, targeting Plutus V3
+- For Groth16 or PLONK, a prover and a trusted setup for your circuit, such as circom and SnarkJS: this library only verifies
+- Familiarity with ZKP systems and Cardano validators
+
+### Install
+
+The library can't be added as an Aiken dependency yet: Aiken reads a package's modules from `lib/` at the repo root, and this package lives in `zkp/`. Copy the modules into your project instead, then add `aiken-lang/stdlib` 3.0.0 to its `aiken.toml`:
+
+```sh
+cp -r zkp/lib/groth zkp/lib/plonk zkp/lib/bullet zkp/lib/common <your-project>/lib/
+```
+
+[`zkp/docs/usage.md`](./zkp/docs/usage.md#install) has the details.
+
+### Verify a proof
+
+A spending validator that checks a Groth16 proof against a key fixed in the script:
+
+```aiken
+use cardano/transaction.{OutputReference, Transaction}
+use groth/groth.{CompressedProof, CompressedVK, verify_compressed}
+
+// Your circuit's verification key, as compressed points.
+const vk: CompressedVK =
+  CompressedVK {
+    alpha: #"8e3d…",
+    beta: #"8cd6…",
+    gamma: #"93e0…",
+    delta: #"9382…",
+    vkIC: [#"b581…", #"a41a…", #"8e02…"],
+  }
+
+pub type GrothRedeemer {
+  public_inputs: List<Int>,
+  proof: CompressedProof,
+}
+
+validator groth_gate {
+  spend(
+    _datum: Option<Data>,
+    redeemer: GrothRedeemer,
+    _own_ref: OutputReference,
+    _self: Transaction,
+  ) {
+    verify_compressed(vk, redeemer.proof, redeemer.public_inputs)
+  }
+
+  else(_) {
+    fail
+  }
+}
+```
+
+[`zkp/docs/usage.md`](./zkp/docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`zkp/docs/test-fixtures.md`](./zkp/docs/test-fixtures.md) shows how the test keys and proofs were made with circom and SnarkJS, and how to convert SnarkJS's output to this library's types.
 
 ## Contributing
 
