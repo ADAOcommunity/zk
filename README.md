@@ -32,7 +32,7 @@ Status: Optimizing
 
 The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript matching the SnarkJS convention. It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
 
-At current measurements, a full verification call is the most expensive of the three verifiers in this library (§7 of the implementation report) and leaves the least headroom against Cardano's per-transaction execution budget — hence "Optimizing" rather than "Complete."
+In a validator with a fixed key, a verification measures about 4.55M memory and 7.93B CPU at 2 public inputs, and each further input adds about 1.9M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to about 5 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
