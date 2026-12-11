@@ -74,7 +74,7 @@ Because decompression goes through the native builtins, every `G1Element`/`G2Ele
 
 ## 7. Testing and verification
 
-Three unit tests in `tests/groth_tests.ak` exercise this module against external fixtures:
+Three unit tests in `tests/groth_tests.ak` exercise this module against external fixtures, taken from Modulo-P's ak-381 and made with circom and SnarkJS ([`test-fixtures.md`](./test-fixtures.md) has the circuit, inputs and setup):
 
 | Test | Verifies |
 |---|---|

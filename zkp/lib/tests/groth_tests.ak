@@ -1,5 +1,8 @@
 use groth/groth.{CompressedProof, CompressedVK, verify_compressed}
 
+// The key and proofs come from Modulo-P's ak-381 (circuit 3_fac.circom, made
+// with SnarkJS); docs/test-fixtures.md has the circuit, inputs and setup.
+
 test groth_verify_pass_1() {
   //  Template of VK
   let vk: CompressedVK =

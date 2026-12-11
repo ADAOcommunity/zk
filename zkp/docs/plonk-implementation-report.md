@@ -88,7 +88,7 @@ The three things this module's `verify_plonk` asserts - that the public inputs a
 
 ## 7. Testing and verification
 
-Twelve tests in `tests/plonk_tests.ak` exercise this module directly, against a single external test-vector pair (`n_public = 2`, `power = 3`, i.e. an 8-point evaluation domain) from an external PLONK prover that isn't recorded (§4 covers which provers match the transcript), since - as with Groth16 - this codebase implements no PLONK prover or setup of its own:
+Twelve tests in `tests/plonk_tests.ak` exercise this module directly, against a single external test-vector pair (`n_public = 2`, `power = 3`, i.e. an 8-point evaluation domain) from an external PLONK prover that isn't recorded ([`test-fixtures.md`](./test-fixtures.md); §4 covers which provers match the transcript), since - as with Groth16 - this codebase implements no PLONK prover or setup of its own:
 
 | Test | Verifies |
 |---|---|

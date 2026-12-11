@@ -20,6 +20,7 @@ docs/
   groth16-implementation-report.md      Architecture, design decisions, security argument
   plonk-implementation-report.md          "
   bulletproofs-implementation-report.md   "
+  test-fixtures.md                      Where the Groth16 and PLONK test vectors came from
 ```
 
 ## Working with this package

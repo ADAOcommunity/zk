@@ -14,6 +14,8 @@ use tests/test_utils.{int_to_field_bytes}
 // Affine test vectors
 // ===========================================================================
 
+// Where these came from isn't recorded; see docs/test-fixtures.md.
+
 pub const test_plonk_proof_affine: AffineProof =
   AffineProof {
     commitment_a: G1Point {
