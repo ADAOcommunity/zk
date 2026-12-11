@@ -65,8 +65,8 @@ fn verify_checked(
   // define scalar constants
   let scalar1: State<Scalar> = scalar.from_int(1)
 
-  // compute Fiat-Shamir challenges (BE encoding, keccak-256, all pub inputs)
-  // matching snarkjs's keccak256-compressed transcript variant
+  // compute Fiat-Shamir challenges (BE encoding, keccak-256, all pub inputs),
+  // hashing compressed points; stock snarkjs hashes them uncompressed (#30)
   let pub_input_bytes =
     list.map(pub_inputs, fn(x) { scalar.to_bytes(scalar.from_int(x)) })
   let beta: State<Scalar> =

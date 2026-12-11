@@ -17,73 +17,78 @@ All we really care about in this library is Verification - we assume setup & pro
 # **Groth16**
 
 ## **1. Setup (Trusted Parameter Generation)**
-The setup phase generates public parameters needed for proof generation and verification.
+The setup phase generates public parameters needed for proof generation and verification. Below, \( [x]_1 \) means the G1 generator scaled by \( x \), and \( [x]_2 \) the same in G2.
 
 ### **Step 1: Define the arithmetic circuit**
-- Construct a Rank-1 Constraint System (R1CS) for the function \( f(x) \) to be proven.
-- The circuit enforces constraints of the form:
+- Construct a Rank-1 Constraint System (R1CS) for the statement to be proven. Its variables are \( a_0 = 1 \), the public inputs \( a_1, \dots, a_ℓ \), and the private witness \( a_{ℓ+1}, \dots, a_m \).
+- Each constraint has the form:
   \[
-  A(w) ⋅ B(w) = C(w)
+  ⟨A_j, a⟩ ⋅ ⟨B_j, a⟩ = ⟨C_j, a⟩
   \]
-  where \( w \) represents witness variables.
+  where \( a = (a_0, \dots, a_m) \) and \( A_j, B_j, C_j \) are the constraint's coefficient vectors.
 
 ### **Step 2: Compute the Quadratic Arithmetic Program (QAP)**
-- Convert the R1CS into a QAP representation.
-- Define polynomials \( A(x), B(x), C(x) \) corresponding to the constraints.
+- Interpolate the constraints into polynomials \( u_i(X), v_i(X), w_i(X) \), one of each per variable, and a target polynomial \( t(X) \) that is zero at every constraint's point.
+- An assignment satisfies every constraint exactly when \( t(X) \) divides
+  \[
+  \Big(\sum_i a_i u_i(X)\Big) ⋅ \Big(\sum_i a_i v_i(X)\Big) - \sum_i a_i w_i(X)
+  \]
+  that is, when this equals \( h(X) ⋅ t(X) \) for some polynomial \( h \).
 
 ### **Step 3: Perform a trusted setup**
-- A trusted authority generates the Structured Reference String (SRS):
-  - **Proving key (PK):** Used to generate proofs.
-  - **Verification key (VK):** Used to verify proofs.
-- This involves selecting a secret scalar \( τ \) and computing:
-  \[
-  g^τ, g^{τ^2}, \dots, g^{τ^d}
-  \]
-  in an elliptic curve group.
-
-- The secret \( τ \) is discarded after setup to maintain security.
+- The setup picks secret scalars \( α, β, γ, δ, τ \) and publishes:
+  - **Verification key (VK):** \( [α]_1, [β]_2, [γ]_2, [δ]_2 \), and for each \( i = 0, \dots, ℓ \)
+    \[
+    IC_i = \big[(β ⋅ u_i(τ) + α ⋅ v_i(τ) + w_i(τ)) / γ\big]_1
+    \]
+    This library's `CompressedVK` holds these as `alpha`, `beta`, `gamma`, `delta` and `vkIC` (`IC_0` first).
+  - **Proving key (PK):** the same terms for the private variables divided by \( δ \) instead of \( γ \), plus \( [α]_1, [β]_1, [β]_2, [δ]_1, [δ]_2 \) (computing \( B \) needs the G2 ones), the powers \( [τ^k]_1 \) and \( [τ^k]_2 \), and \( [τ^k ⋅ t(τ) / δ]_1 \).
+- In SnarkJS this is a shared powers-of-tau ceremony (`snarkjs powersoftau`) followed by a circuit-specific phase (`snarkjs groth16 setup`, then `snarkjs zkey contribute`).
+- The secrets must be discarded after setup: anyone who knows them can make a proof for any public inputs.
 
 ---
 
 ## **2. Proof Generation (Prover's Side)**
-The prover constructs a zk-SNARK proof for a statement \( x \) using a witness \( w \).
+The prover constructs a zk-SNARK proof for public inputs \( a_1, \dots, a_ℓ \) using the private witness.
 
 ### **Step 1: Compute witness values**
-- Solve for the witness \( w \) such that:
-  \[
-  A(w) ⋅ B(w) = C(w)
-  \]
+- Solve the circuit for the full assignment \( a_0, \dots, a_m \), and compute \( h(X) \) from Step 2 of the setup.
 
 ### **Step 2: Compute the proof elements**
-- The proof consists of three group elements \( (A, B, C) \) computed as follows:
+- Pick random scalars \( r, s \), which make the proof zero-knowledge, and compute:
   \[
-  A = g^{a + r_A τ}
+  A = \Big[α + \sum_{i=0}^{m} a_i u_i(τ) + r ⋅ δ\Big]_1
   \]
   \[
-  B = g^{b + r_B τ}
+  B = \Big[β + \sum_{i=0}^{m} a_i v_i(τ) + s ⋅ δ\Big]_2
   \]
   \[
-  C = g^{c + r_C τ + r_A r_B τ}
+  C = \Big[\frac{\sum_{i=ℓ+1}^{m} a_i \big(β ⋅ u_i(τ) + α ⋅ v_i(τ) + w_i(τ)\big) + h(τ) ⋅ t(τ)}{δ}\Big]_1 + s ⋅ A + r ⋅ B' - r ⋅ s ⋅ [δ]_1
   \]
-  where \( r_A, r_B, r_C \) are random scalars ensuring zero-knowledge.
+  where \( B' \) is \( B \) computed in G1. The prover builds each term from the proving key and never learns the secrets themselves.
 
 ### **Step 3: Output the proof**
-- The prover outputs \( π = (A, B, C) \) as the proof.
+- The prover outputs \( π = (A, B, C) \): two G1 points and one G2 point, 48 + 96 + 48 bytes when compressed (`CompressedProof`).
 
 ---
 
 ## **3. Verification (Verifier's Side)**
-The verifier checks that the proof is valid using the verification key (VK).
+The verifier checks that the proof is valid using the verification key (VK). In this library that is `verify` (or `verify_compressed`, which decompresses the key and proof first) in `zkp/lib/groth/groth.ak`.
 
 ### **Step 1: Compute public input evaluation**
-- Use the verification key to compute a weighted sum of public inputs.
+- Check that there are exactly \( ℓ \) public inputs \( x_1, \dots, x_ℓ \), one per `vkIC` entry after the first, and that each lies in \( [0, r) \), where \( r \) is the order of the scalar field. Otherwise `verify` returns `False`.
+- Fold the inputs into the key (`derive`):
+  \[
+  K = IC_0 + \sum_{i=1}^{ℓ} x_i ⋅ IC_i
+  \]
 
 ### **Step 2: Perform pairings check**
-- Verify the following bilinear pairing equation:
+- Verify the following bilinear pairing equation (`pairing_check`):
   \[
-  e(A, B) = e(g^C, g)
+  e(A, B) = e([α]_1, [β]_2) ⋅ e(K, [γ]_2) ⋅ e(C, [δ]_2)
   \]
-  where \( e \) is a cryptographic pairing function.
+  where \( e \) is the BLS12-381 pairing. The code computes the four Miller loops, multiplies the three on the right, and compares both sides with one final exponentiation (`bls12_381_final_verify`).
+- For an honest proof both sides equal the same element: expanding \( A ⋅ B \) and the right-hand side gives the QAP identity from Step 2 of the setup, which holds because \( t(X) \) divides it.
 
 ### **Step 3: Accept or reject**
 - If the pairing equation holds, the proof is valid.
