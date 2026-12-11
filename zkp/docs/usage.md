@@ -230,7 +230,7 @@ Every public function and type a validator would use. Decoders **fail** (an erro
 |---|---|---|
 | `setup` | `n: Int` | The generators for `n`-bit range proofs, as an opaque `BulletproofVerificationKey`. Fails unless `1 <= n <= 64`. |
 | `verify` | `vk`, `v_commit: G1Element`, `proof: BulletproofProof` | `True` when `v_commit` hides a value in `[0, 2^n)`. `False` if the proof's vectors aren't `n` long or the proof doesn't check out. |
-| `CompressedBulletproofProof` | `a`, `s`, `t1`, `t2` as `ByteArray`; `tau_x`, `mu`, `l_vec`, `r_vec` as `Int` | The proof as plain data. Can be decoded from `Data`. |
+| `CompressedBulletproofProof` | `a`, `s`, `t1`, `t2` as `ByteArray`; `tau_x`, `mu` as `Int`; `l_vec`, `r_vec` as `List<Int>` (`n` entries each) | The proof as plain data. Can be decoded from `Data`. |
 | `uncompress_proof`, `compress_proof` | the proof | Convert between the two forms. `uncompress_proof` fails on an invalid point or a scalar outside `[0, r)`. |
 | `commit_value` | `vk`, `value: Int`, `gamma: State<Scalar>` | Returns `value · g + gamma · h`. Fails unless `0 <= value < r`. |
 | `generate_proof` | `vk`, `value: Int`, `gamma`, `blinding: ProofBlinding` | The reference prover. Fails unless `0 <= value < 2^n`. |
