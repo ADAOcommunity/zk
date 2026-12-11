@@ -1,6 +1,6 @@
 # Using the library
 
-How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../../README.md#getting-started) has the short version.
+How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../README.md#getting-started) has the short version.
 
 - [Install](#install)
 - [Verification keys](#verification-keys)
@@ -20,7 +20,7 @@ Use Aiken v1.1.21, the version CI pins, with Plutus V3 and `aiken-lang/stdlib` 3
 **Copy the modules instead.** From a checkout of this repo, copy the four library folders into your project's `lib/`:
 
 ```sh
-cp -r zkp/lib/groth zkp/lib/plonk zkp/lib/bullet zkp/lib/common <your-project>/lib/
+cp -r lib/groth lib/plonk lib/bullet lib/common <your-project>/lib/
 ```
 
 Then make sure your `aiken.toml` has the standard library:
@@ -32,7 +32,7 @@ version = "3.0.0"
 source = "github"
 ```
 
-Copy only the verifiers you use plus `common/`, which all three import. Don't copy `zkp/lib/tests/`, which needs `aiken-lang/fuzz` and only holds this repo's tests. The module names (`groth/groth`, `common/inputs` and so on) become part of your project, so rename one of your own folders if it clashes. The library is Apache-2.0; keep the `LICENSE`.
+Copy only the verifiers you use plus `common/`, which all three import. Don't copy `lib/tests/`, which needs `aiken-lang/fuzz` and only holds this repo's tests. The module names (`groth/groth`, `common/inputs` and so on) become part of your project, so rename one of your own folders if it clashes. The library is Apache-2.0; keep the `LICENSE`.
 
 ## Verification keys
 

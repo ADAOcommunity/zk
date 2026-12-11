@@ -73,7 +73,7 @@ The prover constructs a zk-SNARK proof for public inputs \( a_1, \dots, a_ℓ \)
 ---
 
 ## **3. Verification (Verifier's Side)**
-The verifier checks that the proof is valid using the verification key (VK). In this library that is `verify` (or `verify_compressed`, which decompresses the key and proof first) in `zkp/lib/groth/groth.ak`.
+The verifier checks that the proof is valid using the verification key (VK). In this library that is `verify` (or `verify_compressed`, which decompresses the key and proof first) in `lib/groth/groth.ak`.
 
 ### **Step 1: Compute public input evaluation**
 - Check that there are exactly \( ℓ \) public inputs \( x_1, \dots, x_ℓ \), one per `vkIC` entry after the first, and that each lies in \( [0, r) \), where \( r \) is the order of the scalar field. Otherwise `verify` returns `False`.

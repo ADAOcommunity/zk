@@ -21,7 +21,7 @@ If you encounter a bug or have a feature request, please open an issue on GitHub
 2. **Clone Your Fork**
    ```bash
    git clone [your-fork-url]
-   cd aiken-zkp
+   cd zk
    ```
 
 3. **Create a Branch**

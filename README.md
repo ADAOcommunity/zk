@@ -10,13 +10,13 @@ This implementation is designed for Plutus v3, leveraging its built-in BLS12-381
 
 ## Status
 
-All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 93/93 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`zkp/docs/`](./zkp/docs).
+All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 93/93 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
 
 ### Groth16
 
 Status: Complete (verifier)
 
-The Groth16 implementation ([`zkp/lib/groth`](./zkp/lib/groth)) is largely based on Modulo-P's [ak-381](https://github.com/Modulo-P/ak-381), with some ideas taken from [tarassh's implementation](https://github.com/tarassh/zkSNARK-under-the-hood/blob/main/groth16.py), and operates on native BLS12-381 pairing builtins throughout. It's tested against externally-generated proof/verification-key fixtures, both accepting valid proofs and rejecting a tampered one. [Implementation report](./zkp/docs/groth16-implementation-report.md).
+The Groth16 implementation ([`lib/groth`](./lib/groth)) is largely based on Modulo-P's [ak-381](https://github.com/Modulo-P/ak-381), with some ideas taken from [tarassh's implementation](https://github.com/tarassh/zkSNARK-under-the-hood/blob/main/groth16.py), and operates on native BLS12-381 pairing builtins throughout. It's tested against externally-generated proof/verification-key fixtures, both accepting valid proofs and rejecting a tampered one. [Implementation report](./docs/groth16-implementation-report.md).
 
 - [x] Generic Groth16 proof verifier system
 - [x] Onchain verification tests
@@ -30,7 +30,7 @@ Wishlist:
 
 Status: Optimizing
 
-The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript over compressed points. Stock SnarkJS hashes uncompressed points instead, so proofs from `snarkjs plonk prove` don't verify here ([#30](https://github.com/ADAOcommunity/zk/issues/30)). It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
+The Plonk implementation ([`lib/plonk`](./lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript over compressed points. Stock SnarkJS hashes uncompressed points instead, so proofs from `snarkjs plonk prove` don't verify here ([#30](https://github.com/ADAOcommunity/zk/issues/30)). It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./docs/plonk-implementation-report.md).
 
 In a validator with a fixed key, a verification measures about 4.55M memory and 7.93B CPU at 2 public inputs, and each further input adds about 1.9M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to about 5 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
@@ -47,7 +47,7 @@ Wishlist:
 
 Status: Complete (verifier and reference prover)
 
-The Bulletproofs implementation ([`zkp/lib/bullet`](./zkp/lib/bullet)) is the only one of the three with no trusted setup, so this library implements and tests both a verifier *and* a reference prover directly, with no external fixtures required. [Implementation report](./zkp/docs/bulletproofs-implementation-report.md).
+The Bulletproofs implementation ([`lib/bullet`](./lib/bullet)) is the only one of the three with no trusted setup, so this library implements and tests both a verifier *and* a reference prover directly, with no external fixtures required. [Implementation report](./docs/bulletproofs-implementation-report.md).
 
 - [x] Generic Bulletproofs range-proof verifier and reference prover
 - [x] Onchain verification tests, including boundary values and tamper rejection
@@ -59,9 +59,9 @@ Wishlist:
 
 ### Helper Functions
 
-- Affine point operations - conversion to/from native types (`zkp/lib/common/blst_affine.ak`)
-- Public-input check shared by Groth16 and PLONK: exact count, every input in `[0, r)` (`zkp/lib/common/inputs.ak`)
-- BLS12-381 constants, the PLONK transcript hash, and scalar and G1 sums (`zkp/lib/common/common.ak`, tested in `zkp/lib/tests/common_tests.ak`).
+- Affine point operations - conversion to/from native types (`lib/common/blst_affine.ak`)
+- Public-input check shared by Groth16 and PLONK: exact count, every input in `[0, r)` (`lib/common/inputs.ak`)
+- BLS12-381 constants, the PLONK transcript hash, and scalar and G1 sums (`lib/common/common.ak`, tested in `lib/tests/common_tests.ak`).
 
 ## Aspirational ZKP Systems
 
@@ -73,7 +73,39 @@ Wishlist:
 - Leverages PlutusV3's BLS12-381 curve builtin functions
 - Focuses on efficient verification
 - Maintains strong security guarantees
-- See the per-protocol implementation reports in [`zkp/docs/`](./zkp/docs) for details
+- See the per-protocol implementation reports in [`docs/`](./docs) for details
+
+## Layout
+
+```
+lib/
+  groth/    Groth16 verifier
+  plonk/    PLONK verifier
+  bullet/   Bulletproofs range-proof verifier and reference prover
+  common/   Shared helpers: BLS12-381 constants, transcript hash and sums
+            (common.ak), affine point checks and compression (blst_affine.ak),
+            and the public-input and proof-scalar range checks (inputs.ak)
+  tests/    Unit tests for groth and plonk (bullet's unit tests live alongside
+            bullet.ak), property-based tests for all three (*_props.ak),
+            and tests for the common helpers (common_tests.ak)
+docs/
+  step-by-step.md                       Protocol-level walkthrough of all three systems
+  groth16-implementation-report.md      Architecture, design decisions, security argument
+  plonk-implementation-report.md          "
+  bulletproofs-implementation-report.md   "
+  test-fixtures.md                      Where the Groth16 and PLONK test vectors came from
+  usage.md                              Install, examples, reference and troubleshooting
+```
+
+To work on the library:
+
+```sh
+aiken check   # run the unit and property tests
+aiken build   # compile and generate plutus.json
+aiken fmt     # format .ak source
+```
+
+Each implementation report in `docs/` documents what's actually built, how it departs from a naive port of the underlying protocol, and its known limitations — read those before integrating one of these verifiers into a validator.
 
 ## Getting Started
 
@@ -88,10 +120,10 @@ Wishlist:
 The library can't be added as an Aiken dependency yet: Aiken reads a package's modules from `lib/` at the repo root, and this package lives in `zkp/`. Copy the modules into your project instead, then add `aiken-lang/stdlib` 3.0.0 to its `aiken.toml`:
 
 ```sh
-cp -r zkp/lib/groth zkp/lib/plonk zkp/lib/bullet zkp/lib/common <your-project>/lib/
+cp -r lib/groth lib/plonk lib/bullet lib/common <your-project>/lib/
 ```
 
-[`zkp/docs/usage.md`](./zkp/docs/usage.md#install) has the details.
+[`docs/usage.md`](./docs/usage.md#install) has the details.
 
 ### Verify a proof
 
@@ -132,7 +164,7 @@ validator groth_gate {
 }
 ```
 
-[`zkp/docs/usage.md`](./zkp/docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`zkp/docs/test-fixtures.md`](./zkp/docs/test-fixtures.md) shows how the test keys and proofs were made with circom and SnarkJS, and how to convert SnarkJS's output to this library's types.
+[`docs/usage.md`](./docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`docs/test-fixtures.md`](./docs/test-fixtures.md) shows how the test keys and proofs were made with circom and SnarkJS, and how to convert SnarkJS's output to this library's types.
 
 ## Contributing
 
