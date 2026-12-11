@@ -1,13 +1,13 @@
-name = "adao/zkp"
+name = "adaocommunity/zk"
 version = "0.0.0"
 compiler = "v1.1.21"
 plutus = "v3"
 license = "Apache-2.0"
-description = "Aiken contracts for project 'adao/zkp'"
+description = "Groth16, PLONK and Bulletproofs verifiers for Plutus V3"
 
 [repository]
-user = "adao"
-project = "zkp"
+user = "ADAOcommunity"
+project = "zk"
 platform = "github"
 
 [[dependencies]]
