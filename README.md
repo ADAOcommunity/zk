@@ -117,13 +117,13 @@ Each implementation report in `docs/` documents what's actually built, how it de
 
 ### Install
 
-The library can't be added as an Aiken dependency yet: Aiken reads a package's modules from `lib/` at the repo root, and this package lives in `zkp/`. Copy the modules into your project instead, then add `aiken-lang/stdlib` 3.0.0 to its `aiken.toml`:
+Add the package to your Aiken project, pinned to a commit (or a release tag once there is one):
 
 ```sh
-cp -r lib/groth lib/plonk lib/bullet lib/common <your-project>/lib/
+aiken packages add adaocommunity/zk --version <commit>
 ```
 
-[`docs/usage.md`](./docs/usage.md#install) has the details.
+It needs `aiken-lang/stdlib` 3.x. [`docs/usage.md`](./docs/usage.md#install) has the `aiken.toml` entry and details.
 
 ### Verify a proof
 
