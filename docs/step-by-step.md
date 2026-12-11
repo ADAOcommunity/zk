@@ -42,7 +42,7 @@ The setup phase generates public parameters needed for proof generation and veri
     IC_i = \big[(β ⋅ u_i(τ) + α ⋅ v_i(τ) + w_i(τ)) / γ\big]_1
     \]
     This library's `CompressedVK` holds these as `alpha`, `beta`, `gamma`, `delta` and `vkIC` (`IC_0` first).
-  - **Proving key (PK):** the same terms for the private variables divided by \( δ \) instead of \( γ \), plus \( [α]_1, [β]_1, [δ]_1 \), the powers \( [τ^k]_1 \) and \( [τ^k]_2 \), and \( [τ^k ⋅ t(τ) / δ]_1 \).
+  - **Proving key (PK):** the same terms for the private variables divided by \( δ \) instead of \( γ \), plus \( [α]_1, [β]_1, [β]_2, [δ]_1, [δ]_2 \) (computing \( B \) needs the G2 ones), the powers \( [τ^k]_1 \) and \( [τ^k]_2 \), and \( [τ^k ⋅ t(τ) / δ]_1 \).
 - In SnarkJS this is a shared powers-of-tau ceremony (`snarkjs powersoftau`) followed by a circuit-specific phase (`snarkjs groth16 setup`, then `snarkjs zkey contribute`).
 - The secrets must be discarded after setup: anyone who knows them can make a proof for any public inputs.
 

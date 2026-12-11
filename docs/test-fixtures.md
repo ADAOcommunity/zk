@@ -24,12 +24,14 @@ The key is ak-381's `3_fac/verification_key.json`. Compressing the coordinates i
 
 - **G1:** `x` as 48 big-endian bytes, with the first byte's top bit (`0x80`) set to mark it compressed, and `0x20` set too when `y` is the larger of `y` and `p - y`.
 - **G2:** `x`'s `c1`, then its `c0`, 48 big-endian bytes each, with the same flags on the first byte. Here `y` counts as the larger when its `c1` is larger than `p - c1`, or when `c1` is 0 and its `c0` is larger than `p - c0`.
+- **The point at infinity:** SnarkJS writes it with a last coordinate of 0 (`["0", "1", "0"]` for G1). It encodes as `0xc0` (the compressed and infinity flags) followed by zeros: 47 zero bytes for G1, 95 for G2. Groth16 keys rarely contain one, but PLONK keys can; the PLONK fixture's `q_r` and `q_c` are at infinity.
 
 The fields map as `vk_alpha_1` → `alpha`, `vk_beta_2` → `beta`, `vk_gamma_2` → `gamma`, `vk_delta_2` → `delta`, `IC` → `vkIC` (same order), and `pi_a`, `pi_b`, `pi_c` → `a`, `b`, `c`. The values in `public.json` are the public inputs, as `Int`s in the same order. ak-381's [`conversion/index.js`](https://github.com/Modulo-P/ak-381/blob/d1325ba5ea88/conversion/index.js) does this conversion.
 
 **Making another proof for the same key.** In an ak-381 checkout, these commands should compile the circuit and prove it with the committed key. They follow ak-381's `groth16.sh` but haven't been run for this library:
 
 ```sh
+mkdir -p build
 circom circuits/3_fac.circom --r1cs --wasm -p bls12381 -o build/
 echo '{"x1": 7, "x2": 13, "x3": 97}' > build/input.json
 node build/3_fac_js/generate_witness.js build/3_fac_js/3_fac.wasm build/input.json build/witness.wtns
