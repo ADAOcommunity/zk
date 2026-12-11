@@ -30,7 +30,7 @@ Wishlist:
 
 Status: Optimizing
 
-The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript matching the SnarkJS convention. It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
+The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript over compressed points. Stock SnarkJS hashes uncompressed points instead, so proofs from `snarkjs plonk prove` don't verify here ([#30](https://github.com/ADAOcommunity/zk/issues/30)). It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
 
 In a validator with a fixed key, a verification measures about 4.55M memory and 7.93B CPU at 2 public inputs, and each further input adds about 1.9M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to about 5 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
