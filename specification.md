@@ -38,8 +38,8 @@ All three verifiers below are implemented, covered by unit and property-based te
 - See `docs/groth16-implementation-report.md`
 
 #### Plonk
-- A generic Plonk proof verifier in Aiken (`lib/plonk`), including a batched KZG opening and a Keccak-256 Fiat–Shamir transcript over compressed points. SnarkJS's Plonk transcript hashes uncompressed points, so stock SnarkJS proofs don't verify ([#30](https://github.com/ADAOcommunity/zk/issues/30))
-- A test suite verifying a real, externally-generated Plonk proof, and correctly rejecting both a tampered proof and a mismatched public-input list, plus property-based tests that any changed public input or evaluation scalar is rejected
+- A generic Plonk proof verifier in Aiken (`lib/plonk`), including a batched KZG opening and a Keccak-256 Fiat–Shamir transcript hashed as SnarkJS hashes it, so proofs from an external circom + SnarkJS toolchain verify
+- A test suite verifying a real Plonk proof made with SnarkJS, and correctly rejecting both a tampered proof and a mismatched public-input list, plus property-based tests that any changed public input or evaluation scalar is rejected
 - See `docs/plonk-implementation-report.md`
 
 #### Bulletproofs
