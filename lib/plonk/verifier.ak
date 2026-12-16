@@ -1,14 +1,14 @@
-use aiken/builtin.{keccak_256}
 use aiken/collection/list
 use aiken/crypto/bitwise.{State}
 use aiken/crypto/bls12_381/g1
 use aiken/crypto/bls12_381/g2
 use aiken/crypto/bls12_381/pairing.{final_exponentiation, miller_loop}
 use aiken/crypto/bls12_381/scalar.{Scalar, scale2}
-use common/common.{concat_and_keccak_256, g1_sum, scalar_sum}
+use common/common.{g1_sum, scalar_sum}
 use common/inputs.{check_public_inputs}
 use plonk/preinputs.{PreparedPlonkPreInputs}
 use plonk/proofs.{PreparedPlonkProof}
+use plonk/transcript.{challenge_u, challenge_v, challenges_to_zeta}
 
 /// Verify a PLONK proof. Returns `False` unless `pub_inputs` has exactly
 /// `n_public` entries, each in `[0, r)`, and the proof carries exactly one
@@ -34,27 +34,6 @@ fn verify_checked(
   pub_inputs: List<Int>,
   proof: PreparedPlonkProof,
 ) -> Bool {
-  // compress the inputs
-  let q_m = g1.compress(preinputs.q_m)
-  let q_l = g1.compress(preinputs.q_l)
-  let q_r = g1.compress(preinputs.q_r)
-  let q_o = g1.compress(preinputs.q_o)
-  let q_c = g1.compress(preinputs.q_c)
-  let s_sig1 = g1.compress(preinputs.s_sig1)
-  let s_sig2 = g1.compress(preinputs.s_sig2)
-  let s_sig3 = g1.compress(preinputs.s_sig3)
-
-  // compress the proof commitments
-  let bs_commitment_a = g1.compress(proof.commitment_a)
-  let bs_commitment_b = g1.compress(proof.commitment_b)
-  let bs_commitment_c = g1.compress(proof.commitment_c)
-  let bs_commitment_z = g1.compress(proof.commitment_z)
-  let bs_t_low = g1.compress(proof.t_low)
-  let bs_t_mid = g1.compress(proof.t_mid)
-  let bs_t_high = g1.compress(proof.t_high)
-  let bs_w_omega = g1.compress(proof.w_omega)
-  let bs_w_omega_zeta = g1.compress(proof.w_omega_zeta)
-
   // prepare negated public inputs for polynomial evaluation
   let w_all: List<State<Scalar>> =
     list.map(pub_inputs, fn(x) { scalar.neg(scalar.from_int(x)) })
@@ -65,52 +44,28 @@ fn verify_checked(
   // define scalar constants
   let scalar1: State<Scalar> = scalar.from_int(1)
 
-  // compute Fiat-Shamir challenges (BE encoding, keccak-256, all pub inputs),
-  // hashing compressed points; stock snarkjs hashes them uncompressed (#30)
-  let pub_input_bytes =
-    list.map(pub_inputs, fn(x) { scalar.to_bytes(scalar.from_int(x)) })
-  let beta: State<Scalar> =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        list.concat(
-          [q_m, q_l, q_r, q_o, q_c, s_sig1, s_sig2, s_sig3],
-          list.concat(
-            pub_input_bytes,
-            [bs_commitment_a, bs_commitment_b, bs_commitment_c],
-          ),
-        ),
-      ),
+  // Fiat-Shamir challenges, hashed as SnarkJS hashes them (plonk/transcript)
+  let (beta, gamma, alpha, zeta) =
+    challenges_to_zeta(
+      preinputs.transcript_key,
+      pub_inputs,
+      proof.transcript_abc,
+      proof.transcript_z,
+      proof.transcript_t,
     )
-  let gamma: State<Scalar> =
-    scalar.from_bytes(keccak_256(scalar.to_bytes(beta)))
-  let alpha: State<Scalar> =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [scalar.to_bytes(beta), scalar.to_bytes(gamma), bs_commitment_z],
-      ),
+  let v =
+    challenge_v(
+      zeta,
+      [
+        proof.a_eval,
+        proof.b_eval,
+        proof.c_eval,
+        proof.s_sig1_p,
+        proof.s_sig2_p,
+        proof.z_omega,
+      ],
     )
-  let zeta: State<Scalar> =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [scalar.to_bytes(alpha), bs_t_low, bs_t_mid, bs_t_high],
-      ),
-    )
-  let v: State<Scalar> =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [
-          scalar.to_bytes(zeta),
-          scalar.to_bytes(proof.a_eval),
-          scalar.to_bytes(proof.b_eval),
-          scalar.to_bytes(proof.c_eval),
-          scalar.to_bytes(proof.s_sig1_p),
-          scalar.to_bytes(proof.s_sig2_p),
-          scalar.to_bytes(proof.z_omega),
-        ],
-      ),
-    )
-  let u: State<Scalar> =
-    scalar.from_bytes(concat_and_keccak_256([bs_w_omega, bs_w_omega_zeta]))
+  let u = challenge_u(proof.transcript_w)
 
   // compute powers of zeta for polynomial evaluation
   let pow2_zeta_p: State<Scalar> = scale2(zeta, preinputs.power)
