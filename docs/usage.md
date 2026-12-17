@@ -1,6 +1,6 @@
 # Using the library
 
-How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../../README.md#getting-started) has the short version.
+How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../README.md#getting-started) has the short version.
 
 - [Install](#install)
 - [Verification keys](#verification-keys)
@@ -13,26 +13,31 @@ How to add the verifiers to an Aiken project, call each one from a validator, an
 
 ## Install
 
-Use Aiken v1.1.21, the version CI pins, with Plutus V3 and `aiken-lang/stdlib` 3.0.0.
+Use Aiken v1.1.21, the version CI pins, with Plutus V3.
 
-**A dependency entry doesn't work yet.** Aiken fetches a GitHub package and reads its modules from `lib/` at the repo root, but this package lives in `zkp/`. With this repo under `[[dependencies]]`, `aiken check` fetches it and then reports `unknown module 'groth/groth'`.
-
-**Copy the modules instead.** From a checkout of this repo, copy the four library folders into your project's `lib/`:
+Add the package to your project with
 
 ```sh
-cp -r zkp/lib/groth zkp/lib/plonk zkp/lib/bullet zkp/lib/common <your-project>/lib/
+aiken packages add adaocommunity/zk --version <commit>
 ```
 
-Then make sure your `aiken.toml` has the standard library:
+or add it to `aiken.toml` by hand, next to the standard library:
 
 ```toml
 [[dependencies]]
 name = "aiken-lang/stdlib"
 version = "3.0.0"
 source = "github"
+
+[[dependencies]]
+name = "adaocommunity/zk"
+version = "<commit>"
+source = "github"
 ```
 
-Copy only the verifiers you use plus `common/`, which all three import. Don't copy `zkp/lib/tests/`, which needs `aiken-lang/fuzz` and only holds this repo's tests. The module names (`groth/groth`, `common/inputs` and so on) become part of your project, so rename one of your own folders if it clashes. The library is Apache-2.0; keep the `LICENSE`.
+- `version` takes a commit, a tag or a branch. Pin a commit, or a release tag once there is one: `main` moves, and any change to the library changes your validator's script and its hash.
+- The library is built against `aiken-lang/stdlib` 3.0.0, so use stdlib 3.x.
+- Import modules by their path, as the examples below do: `groth/groth`, `plonk/verifier`, `bullet/bullet` and so on. The paths aren't namespaced, so a folder of your own named `groth/`, `plonk/`, `bullet/`, `common/` or `tests/` can clash with them.
 
 ## Verification keys
 
@@ -241,7 +246,7 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 ## Troubleshooting
 
-**`unknown module 'groth/groth'` (or another of this library's modules).** The repo was added as a dependency, which doesn't work yet; copy the modules instead ([Install](#install)).
+**`unknown module 'groth/groth'` (or another of this library's modules).** Check the `[[dependencies]]` entry ([Install](#install)). A `version` from before the package moved to the repo root, in December 2026, has no `lib/` at the root, so Aiken finds no modules in it.
 
 **The transaction is over budget.** Check the [Costs](#costs): PLONK grows by about 0.61B CPU per public input, and Bulletproofs hasn't been measured past `n = 8` here; one respondent to the developer feedback measured 9.25B CPU at `n = 16` and 16.41B at `n = 32` ([#38](https://github.com/ADAOcommunity/zk/issues/38)). The limits cover every script in the transaction together.
 
