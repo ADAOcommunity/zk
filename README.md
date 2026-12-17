@@ -30,9 +30,9 @@ Wishlist:
 
 Status: Optimizing
 
-The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript matching the SnarkJS convention. It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
+The Plonk implementation ([`zkp/lib/plonk`](./zkp/lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript over compressed points. Stock SnarkJS hashes uncompressed points instead, so proofs from `snarkjs plonk prove` don't verify here ([#30](https://github.com/ADAOcommunity/zk/issues/30)). It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./zkp/docs/plonk-implementation-report.md).
 
-At current measurements, a full verification call is the most expensive of the three verifiers in this library (§7 of the implementation report) and leaves the least headroom against Cardano's per-transaction execution budget — hence "Optimizing" rather than "Complete."
+In a validator with a fixed key, a verification measures about 4.55M memory and 7.93B CPU at 2 public inputs, and each further input adds about 1.9M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to about 5 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
@@ -79,9 +79,60 @@ Wishlist:
 
 ### Prerequisites
 
-- Aiken development environment
-- Familiarity with ZKP systems
-- Understanding of Cardano smart contracts
+- [Aiken](https://aiken-lang.org) v1.1.21, the version CI pins, targeting Plutus V3
+- For Groth16 or PLONK, a prover and a trusted setup for your circuit, such as circom and SnarkJS: this library only verifies
+- Familiarity with ZKP systems and Cardano validators
+
+### Install
+
+The library can't be added as an Aiken dependency yet: Aiken reads a package's modules from `lib/` at the repo root, and this package lives in `zkp/`. Copy the modules into your project instead, then add `aiken-lang/stdlib` 3.0.0 to its `aiken.toml`:
+
+```sh
+cp -r zkp/lib/groth zkp/lib/plonk zkp/lib/bullet zkp/lib/common <your-project>/lib/
+```
+
+[`zkp/docs/usage.md`](./zkp/docs/usage.md#install) has the details.
+
+### Verify a proof
+
+A spending validator that checks a Groth16 proof against a key fixed in the script:
+
+```aiken
+use cardano/transaction.{OutputReference, Transaction}
+use groth/groth.{CompressedProof, CompressedVK, verify_compressed}
+
+// Your circuit's verification key, as compressed points.
+const vk: CompressedVK =
+  CompressedVK {
+    alpha: #"8e3d…",
+    beta: #"8cd6…",
+    gamma: #"93e0…",
+    delta: #"9382…",
+    vkIC: [#"b581…", #"a41a…", #"8e02…"],
+  }
+
+pub type GrothRedeemer {
+  public_inputs: List<Int>,
+  proof: CompressedProof,
+}
+
+validator groth_gate {
+  spend(
+    _datum: Option<Data>,
+    redeemer: GrothRedeemer,
+    _own_ref: OutputReference,
+    _self: Transaction,
+  ) {
+    verify_compressed(vk, redeemer.proof, redeemer.public_inputs)
+  }
+
+  else(_) {
+    fail
+  }
+}
+```
+
+[`zkp/docs/usage.md`](./zkp/docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`zkp/docs/test-fixtures.md`](./zkp/docs/test-fixtures.md) shows how the test keys and proofs were made with circom and SnarkJS, and how to convert SnarkJS's output to this library's types.
 
 ## Contributing
 
