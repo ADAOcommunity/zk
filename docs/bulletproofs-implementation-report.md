@@ -1,6 +1,6 @@
 # Bulletproofs Range-Proof Verifier - Implementation Report
 
-- **Module:** `zkp/lib/bullet/bullet.ak`
+- **Module:** `lib/bullet/bullet.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:** 
   - `aiken check` 17/17 in `bullet/bullet`, plus 7/7 property tests in `tests/bullet_props` (part of 93/93 across the package)
@@ -9,13 +9,13 @@
 
 ## 1. Overview
 
-This module implements a Bulletproofs-style zero-knowledge range proof over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's `zkp` package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a Pedersen commitment `V` to a hidden integer value, it proves that the committed value lies in `[0, 2^n)` without revealing the value or its blinding factor.
+This module implements a Bulletproofs-style zero-knowledge range proof over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's Aiken package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a Pedersen commitment `V` to a hidden integer value, it proves that the committed value lies in `[0, 2^n)` without revealing the value or its blinding factor.
 
 Bulletproofs were chosen alongside Groth16 and PLONK specifically because they require **no trusted setup** - public parameters are derived deterministically from public strings, which removes an entire class of trusted-ceremony risk that the other two proof systems in this package carry.
 
 This report covers the implementation as it stands: what was built, how it works, where it deliberately departs from the canonical construction and from typical general-purpose Bulletproofs libraries, and what remains before it is production- or audit-ready.
 
-## 2. Position within the `zkp` package
+## 2. Position within the package
 
 | Module | Proof system | Setup | Core primitive |
 |---|---|---|---|

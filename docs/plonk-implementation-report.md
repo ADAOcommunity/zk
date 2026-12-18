@@ -1,6 +1,6 @@
 # PLONK Verifier - Implementation Report
 
-- **Module:** `zkp/lib/plonk/{preinputs,proofs,raw_affine,verifier}.ak`
+- **Module:** `lib/plonk/{preinputs,proofs,raw_affine,verifier}.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
   - `aiken check` 12/12 in `tests/plonk_tests`, 13/13 in `tests/plonk_props`, plus 15/15 in the closely-related `tests/point_tests` and 4/4 in `tests/point_props` (part of 93/93 across the package)
@@ -9,13 +9,13 @@
 
 ## 1. Overview
 
-This module implements a PLONK zk-SNARK verifier over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's `zkp` package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a universal-but-still-trusted verification key, a proof, and a list of public inputs, it checks the standard PLONK gate/permutation/quotient identity via a batched KZG opening, using a Keccak-256 Fiat–Shamir transcript that hashes each commitment in its compressed form. Stock SnarkJS hashes uncompressed points, so a proof from `snarkjs plonk prove` doesn't verify here (§4, [#30](https://github.com/ADAOcommunity/zk/issues/30)).
+This module implements a PLONK zk-SNARK verifier over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's Aiken package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a universal-but-still-trusted verification key, a proof, and a list of public inputs, it checks the standard PLONK gate/permutation/quotient identity via a batched KZG opening, using a Keccak-256 Fiat–Shamir transcript that hashes each commitment in its compressed form. Stock SnarkJS hashes uncompressed points, so a proof from `snarkjs plonk prove` doesn't verify here (§4, [#30](https://github.com/ADAOcommunity/zk/issues/30)).
 
 Like `lib/groth`, this module implements **verification only** - PLONK's universal SRS still requires a trusted setup, and generating a proof requires a full circuit compiler and witness computation this codebase does not reimplement, consistent with this package's own design notes (`docs/step-by-step.md`).
 
 This is the most structurally complex of the three modules in this package, spread across five files rather than one, because the verification key and proof each need to flow in through more than one representation before reaching the actual pairing check.
 
-## 2. Position within the `zkp` package
+## 2. Position within the package
 
 | Module | Proof system | Setup | Core primitive |
 |---|---|---|---|

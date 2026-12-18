@@ -1,6 +1,6 @@
 # Groth16 Verifier - Implementation Report
 
-- **Module:** `zkp/lib/groth/groth.ak`
+- **Module:** `lib/groth/groth.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
   - `aiken check` 3/3 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 93/93 across the package)
@@ -9,13 +9,13 @@
 
 ## 1. Overview
 
-This module implements a Groth16 zk-SNARK verifier over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's `zkp` package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a circuit-specific verification key and a proof `(A, B, C)`, it checks the canonical Groth16 pairing equation against a list of public inputs, without the validator ever seeing the witness.
+This module implements a Groth16 zk-SNARK verifier over the BLS12-381 curve, as one of three zero-knowledge proof systems in this repository's Aiken package for Cardano smart contracts (Aiken, targeting Plutus V3). Given a circuit-specific verification key and a proof `(A, B, C)`, it checks the canonical Groth16 pairing equation against a list of public inputs, without the validator ever seeing the witness.
 
 Unlike this package's `bullet` module, `groth` implements **verification only**. Groth16 needs a circuit-specific trusted setup and a full R1CS/QAP witness computation to produce a proof; this codebase does not implement a prover or a setup ceremony for either, consistent with this package's own design notes (`docs/step-by-step.md`), which state plainly that proof generation and setup are assumed to happen off-chain. Everything in this module exists to answer one question on-chain: is this proof, for this verification key and these public inputs, valid?
 
 This report covers the implementation as it stands: what was built, how it works, where it departs from a naive port of the mathematics, and what remains before it is production- or audit-ready.
 
-## 2. Position within the `zkp` package
+## 2. Position within the package
 
 | Module | Proof system | Setup | Core primitive |
 |---|---|---|---|
