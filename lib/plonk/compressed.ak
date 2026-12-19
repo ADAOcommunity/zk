@@ -20,7 +20,7 @@ use aiken/primitive/bytearray
 use common/inputs.{scalar_in_field}
 use plonk/preinputs.{PreparedPlonkPreInputs, domain_generators}
 use plonk/proofs.{PreparedPlonkProof, lagrange_inverses_at}
-use plonk/transcript.{challenges_to_zeta}
+use plonk/transcript.{challenges_to_zeta, hashed_compressed}
 
 /// `PlonkPreInputs` with compressed points: 48 bytes for each G1 point and 96
 /// for `x2`. It can be decoded from `Data`.
@@ -104,43 +104,50 @@ pub fn plonk_prepare_compressed_preinputs(
     s_sig2: g1.decompress(s_sig2),
     s_sig3: g1.decompress(s_sig3),
     x2: g2.decompress(x2),
-    transcript_key: join([q_m, q_l, q_r, q_o, q_c, s_sig1, s_sig2, s_sig3]),
+    transcript_key: list.foldr(
+      [q_m, q_l, q_r, q_o, q_c, s_sig1, s_sig2, s_sig3],
+      #"",
+      bytearray.concat,
+    ),
   }
 }
 
 /// Decode a compressed proof and compute its Lagrange inverses, like
 /// `plonk_prepare_proof`. `preinputs` must come from
 /// `plonk_prepare_compressed_preinputs`. Fails unless every point is a valid
-/// compressed point in the prime-order subgroup and every evaluation lies in
-/// `[0, r)`. `g1.decompress` accepts one encoding of each point, so hashing
-/// the bytes as given still gives a proof only one form.
+/// compressed point in the prime-order subgroup (`hashed_compressed`) and every
+/// evaluation lies in `[0, r)`.
 pub fn plonk_prepare_compressed_proof(
   preinputs: PreparedPlonkPreInputs,
   pub_inputs: List<Int>,
   proof: CompressedPlonkProof,
 ) -> PreparedPlonkProof {
-  let transcript_abc =
-    join([proof.commitment_a, proof.commitment_b, proof.commitment_c])
-  let transcript_t = join([proof.t_low, proof.t_mid, proof.t_high])
+  let commitment_a = hashed_compressed(proof.commitment_a)
+  let commitment_b = hashed_compressed(proof.commitment_b)
+  let commitment_c = hashed_compressed(proof.commitment_c)
+  let commitment_z = hashed_compressed(proof.commitment_z)
+  let t_low = hashed_compressed(proof.t_low)
+  let t_mid = hashed_compressed(proof.t_mid)
+  let t_high = hashed_compressed(proof.t_high)
   let (_, _, _, zeta) =
     challenges_to_zeta(
       preinputs.transcript_key,
       pub_inputs,
-      transcript_abc,
-      proof.commitment_z,
-      transcript_t,
+      [commitment_a, commitment_b, commitment_c],
+      commitment_z,
+      [t_low, t_mid, t_high],
     )
 
   PreparedPlonkProof {
-    commitment_a: g1.decompress(proof.commitment_a),
-    commitment_b: g1.decompress(proof.commitment_b),
-    commitment_c: g1.decompress(proof.commitment_c),
-    commitment_z: g1.decompress(proof.commitment_z),
-    t_low: g1.decompress(proof.t_low),
-    t_mid: g1.decompress(proof.t_mid),
-    t_high: g1.decompress(proof.t_high),
-    w_omega: g1.decompress(proof.w_omega),
-    w_omega_zeta: g1.decompress(proof.w_omega_zeta),
+    commitment_a,
+    commitment_b,
+    commitment_c,
+    commitment_z,
+    t_low,
+    t_mid,
+    t_high,
+    w_omega: hashed_compressed(proof.w_omega),
+    w_omega_zeta: hashed_compressed(proof.w_omega_zeta),
     a_eval: scalar_in_field(proof.a_eval),
     b_eval: scalar_in_field(proof.b_eval),
     c_eval: scalar_in_field(proof.c_eval),
@@ -148,13 +155,5 @@ pub fn plonk_prepare_compressed_proof(
     s_sig2_p: scalar_in_field(proof.s_sig2_p),
     z_omega: scalar_in_field(proof.z_omega),
     lagrange_inverses: lagrange_inverses_at(preinputs, zeta),
-    transcript_abc,
-    transcript_z: proof.commitment_z,
-    transcript_t,
-    transcript_w: bytearray.concat(proof.w_omega, proof.w_omega_zeta),
   }
-}
-
-fn join(points: List<ByteArray>) -> ByteArray {
-  list.foldr(points, #"", bytearray.concat)
 }

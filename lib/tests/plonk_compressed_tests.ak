@@ -3,6 +3,7 @@
 //// shared with the SnarkJS path and tested in `tests/plonk_props`; these cover
 //// decoding, and which path accepts which proof.
 
+use aiken/builtin.{keccak_256}
 use aiken/collection/list
 use aiken/crypto/bls12_381/g1
 use aiken/crypto/bls12_381/scalar.{field_prime}
@@ -15,6 +16,7 @@ use plonk/compressed.{
 }
 use plonk/preinputs.{plonk_prepare_preinputs}
 use plonk/proofs.{PreparedPlonkProof, plonk_prepare_proof}
+use plonk/transcript.{challenge_u, hashed_bytes}
 use plonk/verifier.{verify_plonk}
 use tests/groth_props.{nonzero_scalar, update_at}
 use tests/plonk_tests.{test_plonk_proof, test_plonk_pub_inputs, test_plonk_vkey}
@@ -177,13 +179,13 @@ test compressed_plonk_transcript_bytes() {
   let key =
     plonk_prepare_compressed_preinputs(test_compressed_plonk_vkey).transcript_key
   let proof = test_compressed_plonk_proof
+  let prepared = prepare(proof)
   and {
     bytearray.length(key) == 384,
     bytearray.slice(key, 0, 47) == test_compressed_plonk_vkey.q_m,
     bytearray.slice(key, 336, 383) == test_compressed_plonk_vkey.s_sig3,
-    prepare(proof).transcript_w == bytearray.concat(
-      proof.w_omega,
-      proof.w_omega_zeta,
+    challenge_u(prepared.w_omega, prepared.w_omega_zeta) == scalar.from_bytes(
+      keccak_256(bytearray.concat(proof.w_omega, proof.w_omega_zeta)),
     ),
   }
 }
@@ -285,9 +287,11 @@ test compressed_plonk_rejects_x_above_p() fail {
       bytearray.to_int_big_endian(test_compressed_plonk_proof.t_mid) + p,
       48,
     )
-  prepare(
-    CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: shifted },
-  ).transcript_z != #""
+  hashed_bytes(
+    prepare(
+      CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: shifted },
+    ).t_mid,
+  ) != #""
 }
 
 const p: Int =
@@ -300,7 +304,9 @@ test compressed_plonk_rejects_wrong_length() fail {
       test_compressed_plonk_proof.t_mid,
       test_compressed_plonk_proof.t_mid,
     )
-  prepare(CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: long }).transcript_z != #""
+  hashed_bytes(
+    prepare(CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: long }).t_mid,
+  ) != #""
 }
 
 /// An evaluation shifted by `k * r` doesn't decode, for any of the six, so one

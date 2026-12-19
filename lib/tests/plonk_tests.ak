@@ -1,3 +1,4 @@
+use aiken/crypto/bls12_381/g1
 use aiken/crypto/bls12_381/scalar
 use aiken/primitive/bytearray
 use common/blst_affine.{
@@ -6,7 +7,10 @@ use common/blst_affine.{
 }
 use plonk/preinputs.{PlonkPreInputs, plonk_prepare_preinputs}
 use plonk/proofs.{PlonkProof, plonk_prepare_proof}
-use plonk/transcript.{challenge_u, challenge_v, challenges_to_zeta}
+use plonk/transcript.{
+  challenge_u, challenge_v, challenges_to_zeta, element, hashed_affine,
+  hashed_bytes, hashed_compressed,
+}
 use plonk/verifier.{verify_plonk}
 
 // ===========================================================================
@@ -164,6 +168,31 @@ test test_uncompressed_point_bytes() {
   }
 }
 
+// Both ways of making a `HashedPoint` give the same point with its own bytes:
+// `x` then `y`, or the compressed encoding.
+test test_hashed_point_matches_its_encoding() {
+  let point = test_plonk_proof.commitment_a
+  let compressed = g1_affine_compress(point)
+  let from_affine = hashed_affine(point)
+  let from_compressed = hashed_compressed(compressed)
+  and {
+    g1.compress(element(from_affine)) == compressed,
+    hashed_bytes(from_affine) == g1_affine_uncompressed(point),
+    g1.compress(element(from_compressed)) == compressed,
+    hashed_bytes(from_compressed) == compressed,
+  }
+}
+
+// The hashed `y` must be the point's own. `y + 1` is on the same side of
+// (p - 1) / 2, so the compressed bytes would be the same and only the curve
+// check can reject it.
+test test_hashed_point_rejects_wrong_y() fail {
+  expect G1Point { x, y } = test_plonk_proof.commitment_a
+  let wrong_y =
+    bytearray.from_int_big_endian(bytearray.to_int_big_endian(y) + 1, 48)
+  hashed_bytes(hashed_affine(G1Point { x, y: wrong_y })) != #""
+}
+
 // The key's eight points go into the transcript in SnarkJS's order, q_m to
 // s_sig3, uncompressed. The fixture's q_r and q_c are at infinity.
 test test_transcript_key_bytes() {
@@ -188,9 +217,9 @@ test test_challenges_match_snarkjs() {
     challenges_to_zeta(
       key.transcript_key,
       test_plonk_pub_inputs,
-      proof.transcript_abc,
-      proof.transcript_z,
-      proof.transcript_t,
+      [proof.commitment_a, proof.commitment_b, proof.commitment_c],
+      proof.commitment_z,
+      [proof.t_low, proof.t_mid, proof.t_high],
     )
   let v =
     challenge_v(
@@ -204,7 +233,7 @@ test test_challenges_match_snarkjs() {
         proof.z_omega,
       ],
     )
-  let u = challenge_u(proof.transcript_w)
+  let u = challenge_u(proof.w_omega, proof.w_omega_zeta)
   and {
     scalar.to_int(beta) == 0x1c98795afba173ef77ddb6df907d8d0f386a1a1229a61247781f023ba819e28e,
     scalar.to_int(gamma) == 0x63d84639da531d1cb628cddf91ee6c6adbbebac1eb23268df28c2a9cc3cbdf6,

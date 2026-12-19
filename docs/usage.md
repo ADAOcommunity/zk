@@ -146,10 +146,10 @@ validator plonk_gate {
 }
 ```
 
-With the key from the tests, this compiles to 6,689 bytes.
+With the key from the tests, this compiles to 6,591 bytes.
 
 - `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
-- Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,746 bytes, over the 16,384-byte transaction limit.
+- Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,604 bytes, over the 16,384-byte transaction limit.
 - As `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
 
 ### Compressed points
@@ -166,7 +166,7 @@ verify_plonk(vk, redeemer.public_inputs, proof)
 - `CompressedPlonkPreInputs` and `CompressedPlonkProof` have the same fields as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` in the encoding [`test-fixtures.md`](./test-fixtures.md#groth16) describes: 48 bytes for G1 and 96 for `x2`.
 - **Compressing a SnarkJS proof doesn't make it verify this way.** Its challenges came from each point's `y`, which compression drops. Use the affine types for SnarkJS.
 - Prepare the key and the proof with the same module. Mixing the two rejects every honest proof.
-- A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,172 bytes this way.
+- A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,071 bytes this way.
 - No released prover is known to use this transcript. perturbing's `snarkjs-cardano` fork has one over compressed points, but its `plonk prove` uses Blake2b-224, which this library doesn't support.
 
 ## Bulletproofs
@@ -208,8 +208,8 @@ A transaction's scripts together may use at most 14M memory units and 10B CPU un
 | Verifier | What runs | Memory | CPU |
 |---|---|---|---|
 | Groth16, 2 public inputs | `verify_compressed` | 89.6K | 2.80B |
-| PLONK, 2 public inputs | the three calls in the example above | 4.86M | 6.69B |
-| PLONK, 2 public inputs, compressed points | the three calls in [Compressed points](#compressed-points) | 4.45M | 6.50B |
+| PLONK, 2 public inputs | the three calls in the example above | 4.92M | 6.70B |
+| PLONK, 2 public inputs, compressed points | the three calls in [Compressed points](#compressed-points) | 4.52M | 6.52B |
 | PLONK, each further input, either way | | +1.86M | +0.61B |
 | Bulletproofs, `n = 8` | `setup(8)` and `verify` | 3.16M | 7.81B |
 
@@ -243,7 +243,7 @@ Every public function and type a validator would use. Decoders **fail** (an erro
 | `plonk_prepare_compressed_preinputs`, `plonk_prepare_compressed_proof` | as the two prepare functions above, with the compressed types | The same, for the compressed types. |
 | `verify_plonk` | `preinputs`, `pub_inputs: List<Int>`, `proof: PreparedPlonkProof` | `False` unless there are exactly `n_public` inputs, each in `[0, r)`, one Lagrange inverse per generator (`max(1, n_public)` of them), and the pairing check holds. |
 
-`plonk/transcript` has the Fiat–Shamir transcript the others share.
+`plonk/transcript` has the Fiat–Shamir transcript the others share, and `HashedPoint`, the opaque type of the points in a `PreparedPlonkProof`. The prepare functions make them, so a validator doesn't need to.
 
 ### `bullet/bullet`
 
