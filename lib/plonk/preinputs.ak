@@ -46,8 +46,28 @@ pub type PreparedPlonkPreInputs {
   s_sig2: G1Element,
   s_sig3: G1Element,
   x2: G2Element,
-  /// `q_m` … `s_sig3` as the transcript hashes them, joined: 768 bytes.
+  /// `q_m` … `s_sig3` as the transcript hashes them, joined: 768 bytes, or
+  /// 384 for a key from `plonk/compressed`.
   transcript_key: ByteArray,
+}
+
+/// `w^0 .. w^(k - 1)` with `k = max(1, n_public)`, for
+/// `PreparedPlonkPreInputs.generators`.
+pub fn domain_generators(
+  generator: State<Scalar>,
+  n_public: Int,
+) -> List<State<Scalar>> {
+  list.map(
+    list.range(
+      0,
+      if n_public > 1 {
+        n_public - 1
+      } else {
+        0
+      },
+    ),
+    fn(n) { scale(generator, n) },
+  )
 }
 
 /// Decode the key and build the evaluation domain. Fails unless every point
@@ -77,17 +97,7 @@ pub fn plonk_prepare_preinputs(inputs: PlonkPreInputs) -> PreparedPlonkPreInputs
   PreparedPlonkPreInputs {
     n: scalar.to_int(scale(scalar.from_int(2), power)),
     generator,
-    generators: list.map(
-      list.range(
-        0,
-        if n_public > 1 {
-          n_public - 1
-        } else {
-          0
-        },
-      ),
-      fn(n) { scale(generator, n) },
-    ),
+    generators: domain_generators(generator, n_public),
     n_public,
     power,
     k1: scalar.from_int(k1),

@@ -43,7 +43,7 @@ Groth16 proofs are randomized, so a new proof has different bytes from the tests
 
 ## PLONK
 
-Used by `lib/tests/plonk_tests.ak`, `lib/tests/plonk_props.ak` and `lib/tests/point_tests.ak`.
+Used by `lib/tests/plonk_tests.ak`, `lib/tests/plonk_props.ak` and `lib/tests/point_tests.ak`. The [compressed-point fixture](#plonk-compressed-points) is a separate one.
 
 **Source.** Everything is in [`fixtures/plonk/`](../fixtures/plonk): the circuit, its input, SnarkJS's `verification_key.json`, `proof.json` and `public.json`, and the proving key `multiplier.zkey`. They were made with stock SnarkJS 0.8.0 and circom 2.2.3, and `snarkjs plonk verify` accepts the proof.
 
@@ -83,3 +83,16 @@ snarkjs powersoftau prepare phase2 pot_0001.ptau pot_final.ptau
 snarkjs plonk setup build/multiplier.r1cs pot_final.ptau multiplier.zkey
 snarkjs zkey export verificationkey multiplier.zkey verification_key.json
 ```
+
+**Checking the challenges.** `snarkjs plonk verify verification_key.json public.json proof.json -v` prints the challenges SnarkJS derives. `test_challenges_match_snarkjs` compares all six with this library's.
+
+## PLONK, compressed points
+
+Used by `lib/tests/plonk_compressed_tests.ak`.
+
+**Source: not recorded.** The proof arrived in commit `cdfbae7` (July 2026), in the change that moved the transcript from Blake2b-224 to Keccak-256, and nothing in the repo names its circuit, prover or setup. What it shows:
+
+- 2 public inputs, `[63, 7]`, and `power = 3`, so an 8-point evaluation domain; coset generators `k1 = 2` and `k2 = 3`; selectors `q_r` and `q_c` are the point at infinity.
+- Its prover hashed compressed points with Keccak-256, so stock SnarkJS didn't make it. No released prover is known to make proofs in that format, so this fixture can't be regenerated or extended.
+
+The test constants are that proof's affine coordinates compressed as [Groth16](#groth16) describes.

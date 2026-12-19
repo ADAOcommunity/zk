@@ -6,6 +6,10 @@
 //// bytes, and reads each Keccak-256 digest as a big-endian integer mod r.
 //// These functions hash the same bytes in the same order, so a proof from
 //// stock SnarkJS gets the same challenges here as in SnarkJS.
+////
+//// The challenge functions take the points as bytes. `plonk/compressed` gives
+//// them each point's 48-byte compressed encoding instead, for provers that
+//// hash that.
 
 use aiken/builtin.{keccak_256}
 use aiken/collection/list
@@ -27,7 +31,8 @@ pub fn points_bytes(points: List<G1Affine>) -> ByteArray {
 /// The challenges β, γ, α and ζ, in that order. β hashes the key's eight
 /// points, the public inputs, then `A`, `B` and `C`; γ hashes β; α hashes β, γ
 /// and `Z`; ζ hashes α and `T1`, `T2`, `T3`. The point arguments are
-/// `points_bytes` of those points.
+/// those points joined: `points_bytes`, or their compressed encodings for
+/// `plonk/compressed`.
 pub fn challenges_to_zeta(
   key_points: ByteArray,
   pub_inputs: List<Int>,
@@ -63,7 +68,7 @@ pub fn challenge_v(
 }
 
 /// The challenge u, which hashes `Wxi` and `Wxiw` (`w_omega` and
-/// `w_omega_zeta`), given as `points_bytes` of the two.
+/// `w_omega_zeta`), given joined like the points in `challenges_to_zeta`.
 pub fn challenge_u(w: ByteArray) -> State<Scalar> {
   scalar.from_bytes(keccak_256(w))
 }

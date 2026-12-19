@@ -29,11 +29,12 @@ pub type PlonkProof {
   z_omega: Int,
 }
 
-/// A proof decoded by `plonk_prepare_proof`, for `verify_plonk`.
+/// A proof decoded by `plonk_prepare_proof`, or by
+/// `plonk_prepare_compressed_proof` in `plonk/compressed`, for `verify_plonk`.
 /// `verify_plonk` hashes the `transcript_*` bytes rather than the points, so
-/// it relies on them being the points' own coordinates, as
-/// `plonk_prepare_proof` makes them. Don't build one any other way. It can't
-/// be decoded from `Data`, since its scalars are the stdlib's opaque `State`.
+/// it relies on them being the points' own encodings, as those two functions
+/// make them. Don't build one any other way. It can't be decoded from `Data`,
+/// since its scalars are the stdlib's opaque `State`.
 pub type PreparedPlonkProof {
   commitment_a: G1Element,
   commitment_b: G1Element,
@@ -59,6 +60,21 @@ pub type PreparedPlonkProof {
   transcript_w: ByteArray,
 }
 
+/// The inverse of `n · (ζ - ω^i)` for each domain generator, which
+/// `verify_plonk` checks and uses for the Lagrange terms.
+pub fn lagrange_inverses_at(
+  preinputs: PreparedPlonkPreInputs,
+  zeta: State<Scalar>,
+) -> List<State<Scalar>> {
+  list.map(
+    preinputs.generators,
+    fn(x) {
+      let denom = scalar.mul(scalar.from_int(preinputs.n), scalar.sub(zeta, x))
+      scalar.scale(denom, field_prime - 2)
+    },
+  )
+}
+
 /// Decode a proof and compute its Lagrange inverses for `verify_plonk`. Fails
 /// unless every point has canonical coordinates on the curve and lies in the
 /// prime-order subgroup (`g1_affine_decode`), and every evaluation lies in
@@ -82,15 +98,6 @@ pub fn plonk_prepare_proof(
       transcript_z,
       transcript_t,
     )
-  let lagrange_inverses =
-    list.map(
-      preinputs.generators,
-      fn(x) {
-        let denom =
-          scalar.mul(scalar.from_int(preinputs.n), scalar.sub(zeta, x))
-        scalar.scale(denom, field_prime - 2)
-      },
-    )
 
   PreparedPlonkProof {
     // decode the commitments, which also checks the coordinates the
@@ -111,7 +118,7 @@ pub fn plonk_prepare_proof(
     s_sig1_p: scalar_in_field(proof.s_sig1_p),
     s_sig2_p: scalar_in_field(proof.s_sig2_p),
     z_omega: scalar_in_field(proof.z_omega),
-    lagrange_inverses,
+    lagrange_inverses: lagrange_inverses_at(preinputs, zeta),
     transcript_abc,
     transcript_z,
     transcript_t,

@@ -6,6 +6,7 @@ use common/blst_affine.{
 }
 use plonk/preinputs.{PlonkPreInputs, plonk_prepare_preinputs}
 use plonk/proofs.{PlonkProof, plonk_prepare_proof}
+use plonk/transcript.{challenge_u, challenge_v, challenges_to_zeta}
 use plonk/verifier.{verify_plonk}
 
 // ===========================================================================
@@ -174,6 +175,43 @@ test test_transcript_key_bytes() {
     bytearray.slice(key, 672, 767) == g1_affine_uncompressed(
       test_plonk_vkey.s_sig3,
     ),
+  }
+}
+
+// The six challenges for the fixture, against the values that
+// `snarkjs plonk verify -v` prints (its `xi` is zeta). An honest proof verifies
+// with any `u`, so only this test would catch a wrong one.
+test test_challenges_match_snarkjs() {
+  let key = plonk_prepare_preinputs(test_plonk_vkey)
+  let proof = plonk_prepare_proof(key, test_plonk_pub_inputs, test_plonk_proof)
+  let (beta, gamma, alpha, zeta) =
+    challenges_to_zeta(
+      key.transcript_key,
+      test_plonk_pub_inputs,
+      proof.transcript_abc,
+      proof.transcript_z,
+      proof.transcript_t,
+    )
+  let v =
+    challenge_v(
+      zeta,
+      [
+        proof.a_eval,
+        proof.b_eval,
+        proof.c_eval,
+        proof.s_sig1_p,
+        proof.s_sig2_p,
+        proof.z_omega,
+      ],
+    )
+  let u = challenge_u(proof.transcript_w)
+  and {
+    scalar.to_int(beta) == 0x1c98795afba173ef77ddb6df907d8d0f386a1a1229a61247781f023ba819e28e,
+    scalar.to_int(gamma) == 0x63d84639da531d1cb628cddf91ee6c6adbbebac1eb23268df28c2a9cc3cbdf6,
+    scalar.to_int(alpha) == 0x2dbf36689b6c37e7af2a37f452033c47fc9ad899c3943089ef7018383708bc5b,
+    scalar.to_int(zeta) == 0x1292aa12db53ad37b19e744cabae3e53504b7eff5b4b925da3a337d1496a1668,
+    scalar.to_int(v) == 0x3e1ad52b86a17a3c80fc54a3c97f6e3dda4531660e5d635aff0b32c9fb201f4b,
+    scalar.to_int(u) == 0x72f9e3b86cc8110ab62c09a5de86641fe50d738b72e01d6c2713d0b56db540ff,
   }
 }
 
