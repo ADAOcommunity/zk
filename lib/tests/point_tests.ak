@@ -6,7 +6,7 @@ use common/blst_affine.{
   g1_affine_compress, g1_on_curve, g2_affine_compress, g2_affine_valid,
 }
 use common/common.{bls12_381_base_prime}
-use tests/plonk_tests.{test_plonk_proof_affine, test_plonk_vkey_affine}
+use tests/plonk_tests.{test_plonk_proof, test_plonk_vkey}
 use tests/test_utils.{int_to_field_bytes}
 
 // ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ test test_g2_affine_valid_points_match_blst() {
   and {
     g2_affine_valid(g2_generator_affine),
     g2_affine_valid(negated),
-    g2_affine_valid(test_plonk_vkey_affine.x2),
+    g2_affine_valid(test_plonk_vkey.x2),
     g2_affine_compress(g2_generator_affine) == g2.compress(g2.generator),
     g2_affine_compress(negated) == g2.compress(g2.sub(g2.zero, g2.generator)),
   }
@@ -179,12 +179,12 @@ test test_known_infinity_format() {
   let known_infinity =
     #"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
   expect _decompressed = g1.decompress(known_infinity)
-  let our_infinity = g1_affine_compress(test_plonk_vkey_affine.q_c)
+  let our_infinity = g1_affine_compress(test_plonk_vkey.q_c)
   known_infinity == our_infinity
 }
 
 test test_infinity_roundtrip() {
-  let compressed_infinity = g1_affine_compress(test_plonk_vkey_affine.q_c)
+  let compressed_infinity = g1_affine_compress(test_plonk_vkey.q_c)
   expect _decompressed = g1.decompress(compressed_infinity)
   True
 }
@@ -194,19 +194,19 @@ test test_infinity_roundtrip() {
 // ---------------------------------------------------------------------------
 
 test test_vkey_point_decompressions() {
-  let compressed_q_m = g1_affine_compress(test_plonk_vkey_affine.q_m)
+  let compressed_q_m = g1_affine_compress(test_plonk_vkey.q_m)
   expect _d1 = g1.decompress(compressed_q_m)
 
-  let compressed_q_l = g1_affine_compress(test_plonk_vkey_affine.q_l)
+  let compressed_q_l = g1_affine_compress(test_plonk_vkey.q_l)
   expect _d2 = g1.decompress(compressed_q_l)
 
-  let compressed_q_r = g1_affine_compress(test_plonk_vkey_affine.q_r)
+  let compressed_q_r = g1_affine_compress(test_plonk_vkey.q_r)
   expect _d3 = g1.decompress(compressed_q_r)
 
-  let compressed_q_o = g1_affine_compress(test_plonk_vkey_affine.q_o)
+  let compressed_q_o = g1_affine_compress(test_plonk_vkey.q_o)
   expect _d4 = g1.decompress(compressed_q_o)
 
-  let compressed_q_c = g1_affine_compress(test_plonk_vkey_affine.q_c)
+  let compressed_q_c = g1_affine_compress(test_plonk_vkey.q_c)
   expect _d5 = g1.decompress(compressed_q_c)
 
   True
@@ -218,15 +218,15 @@ test test_vkey_point_decompressions() {
 
 test test_proof_point_structures() {
   and {
-    g1_on_curve(test_plonk_proof_affine.commitment_a),
-    g1_on_curve(test_plonk_proof_affine.commitment_b),
-    g1_on_curve(test_plonk_proof_affine.commitment_c),
-    g1_on_curve(test_plonk_proof_affine.commitment_z),
-    g1_on_curve(test_plonk_proof_affine.t_low),
-    g1_on_curve(test_plonk_proof_affine.t_mid),
-    g1_on_curve(test_plonk_proof_affine.t_high),
-    g1_on_curve(test_plonk_proof_affine.w_omega),
-    g1_on_curve(test_plonk_proof_affine.w_omega_zeta),
+    g1_on_curve(test_plonk_proof.commitment_a),
+    g1_on_curve(test_plonk_proof.commitment_b),
+    g1_on_curve(test_plonk_proof.commitment_c),
+    g1_on_curve(test_plonk_proof.commitment_z),
+    g1_on_curve(test_plonk_proof.t_low),
+    g1_on_curve(test_plonk_proof.t_mid),
+    g1_on_curve(test_plonk_proof.t_high),
+    g1_on_curve(test_plonk_proof.w_omega),
+    g1_on_curve(test_plonk_proof.w_omega_zeta),
   }
 }
 
@@ -236,14 +236,14 @@ test test_proof_point_structures() {
 
 test test_vkey_point_structures() {
   and {
-    g1_on_curve(test_plonk_vkey_affine.q_m),
-    g1_on_curve(test_plonk_vkey_affine.q_l),
-    g1_on_curve(test_plonk_vkey_affine.q_r),
-    g1_on_curve(test_plonk_vkey_affine.q_o),
-    g1_on_curve(test_plonk_vkey_affine.s_sig1),
-    g1_on_curve(test_plonk_vkey_affine.s_sig2),
-    g1_on_curve(test_plonk_vkey_affine.s_sig3),
-    when test_plonk_vkey_affine.x2 is {
+    g1_on_curve(test_plonk_vkey.q_m),
+    g1_on_curve(test_plonk_vkey.q_l),
+    g1_on_curve(test_plonk_vkey.q_r),
+    g1_on_curve(test_plonk_vkey.q_o),
+    g1_on_curve(test_plonk_vkey.s_sig1),
+    g1_on_curve(test_plonk_vkey.s_sig2),
+    g1_on_curve(test_plonk_vkey.s_sig3),
+    when test_plonk_vkey.x2 is {
       G2Point { x: _, y: _ } -> True
       _ -> False
     },

@@ -24,7 +24,7 @@ The key is ak-381's `3_fac/verification_key.json`. Compressing the coordinates i
 
 - **G1:** `x` as 48 big-endian bytes, with the first byte's top bit (`0x80`) set to mark it compressed, and `0x20` set too when `y` is the larger of `y` and `p - y`.
 - **G2:** `x`'s `c1`, then its `c0`, 48 big-endian bytes each, with the same flags on the first byte. Here `y` counts as the larger when its `c1` is larger than `p - c1`, or when `c1` is 0 and its `c0` is larger than `p - c0`.
-- **The point at infinity:** SnarkJS writes it with a last coordinate of 0 (`["0", "1", "0"]` for G1). It encodes as `0xc0` (the compressed and infinity flags) followed by zeros: 47 zero bytes for G1, 95 for G2. Groth16 keys rarely contain one, but PLONK keys can; the PLONK fixture's `q_r` and `q_c` are at infinity.
+- **The point at infinity:** SnarkJS writes it with a last coordinate of 0 (`["0", "1", "0"]` for G1). It encodes as `0xc0` (the compressed and infinity flags) followed by zeros: 47 zero bytes for G1, 95 for G2. Groth16 keys rarely contain one.
 
 The fields map as `vk_alpha_1` → `alpha`, `vk_beta_2` → `beta`, `vk_gamma_2` → `gamma`, `vk_delta_2` → `delta`, `IC` → `vkIC` (same order), and `pi_a`, `pi_b`, `pi_c` → `a`, `b`, `c`. The values in `public.json` are the public inputs, as `Int`s in the same order. ak-381's [`conversion/index.js`](https://github.com/Modulo-P/ak-381/blob/d1325ba5ea88/conversion/index.js) does this conversion.
 
@@ -43,11 +43,56 @@ Groth16 proofs are randomized, so a new proof has different bytes from the tests
 
 ## PLONK
 
-Used by `lib/tests/plonk_tests.ak`, `lib/tests/plonk_props.ak` and `lib/tests/point_tests.ak`.
+Used by `lib/tests/plonk_tests.ak`, `lib/tests/plonk_props.ak` and `lib/tests/point_tests.ak`. The [compressed-point fixture](#plonk-compressed-points) is a separate one.
 
-**Source: not recorded.** The fixture arrived in commit `cdfbae7` (July 2026), in the change that moved the transcript from Blake2b-224 to Keccak-256, and nothing in the repo names its circuit, prover or setup. What the fixture itself shows:
+**Source.** Everything is in [`fixtures/plonk/`](../fixtures/plonk): the circuit, its input, SnarkJS's `verification_key.json`, `proof.json` and `public.json`, and the proving key `multiplier.zkey`. They were made with stock SnarkJS 0.8.0 and circom 2.2.3, and `snarkjs plonk verify` accepts the proof.
+
+**Circuit.** `multiplier.circom` computes `c = a · b`, with `a` private, `b` a public input and the output `c` public. SnarkJS lists outputs before inputs, so the public values are `[c, b]`. With `a = 9` and `b = 7` (`input.json`) they are `[63, 7]`. The key has `power = 3`, so an 8-point evaluation domain, coset generators `k1 = 2` and `k2 = 3`, and its selectors `q_r` and `q_c` are zero polynomials, so their commitments are the point at infinity.
+
+**Setup.** A one-party powers-of-tau ceremony on `bls12381` at power 8, then `snarkjs plonk setup`. The ceremony had a single contributor, so the key is fit for tests only.
+
+**Converting SnarkJS output.** [`scripts/plonk_snarkjs_to_aiken.py`](../scripts/plonk_snarkjs_to_aiken.py) prints the key, a proof and its public inputs as Aiken constants, which is how the tests' constants were made:
+
+```sh
+python scripts/plonk_snarkjs_to_aiken.py --vk fixtures/plonk/verification_key.json \
+  --proof fixtures/plonk/proof.json --public fixtures/plonk/public.json \
+  --vk-name test_plonk_vkey --proof-name test_plonk_proof --public-name test_plonk_pub_inputs
+```
+
+Unlike Groth16's, the PLONK types take points uncompressed: SnarkJS's `[x, y, "1"]` becomes `G1Point { x, y }` with each coordinate as 48 big-endian bytes, a G2 point's coordinates stay in SnarkJS's `[c0, c1]` order, and `[.., .., "0"]` becomes `G1Infinity`. The script checks that every coordinate is below `p` and every evaluation below `r`.
+
+**Making another proof for the same key.** From `fixtures/plonk/`, with SnarkJS 0.8.0 and circom 2.2.3:
+
+```sh
+mkdir -p build
+circom multiplier.circom --r1cs --wasm -p bls12381 -o build
+echo '{"a": "13", "b": "5"}' > build/input.json
+snarkjs plonk fullprove build/input.json build/multiplier_js/multiplier.wasm multiplier.zkey build/proof.json build/public.json
+snarkjs plonk verify verification_key.json build/public.json build/proof.json
+python ../../scripts/plonk_snarkjs_to_aiken.py --proof build/proof.json --public build/public.json
+```
+
+These commands were run for this page: circom rebuilt the same `multiplier.r1cs` the key was made from, and the new proof, for public values `[65, 5]`, verified in SnarkJS and with this library. PLONK proofs are randomized, so a new proof has different bytes even for the same inputs.
+
+**Making a new key.** The same ceremony, which gives a different key and needs the tests' constants regenerated:
+
+```sh
+snarkjs powersoftau new bls12381 8 pot_0000.ptau
+snarkjs powersoftau contribute pot_0000.ptau pot_0001.ptau --name="test only" -e="some random text"
+snarkjs powersoftau prepare phase2 pot_0001.ptau pot_final.ptau
+snarkjs plonk setup build/multiplier.r1cs pot_final.ptau multiplier.zkey
+snarkjs zkey export verificationkey multiplier.zkey verification_key.json
+```
+
+**Checking the challenges.** `snarkjs plonk verify verification_key.json public.json proof.json -v` prints the challenges SnarkJS derives. `test_challenges_match_snarkjs` compares all six with this library's.
+
+## PLONK, compressed points
+
+Used by `lib/tests/plonk_compressed_tests.ak`.
+
+**Source: not recorded.** The proof arrived in commit `cdfbae7` (July 2026), in the change that moved the transcript from Blake2b-224 to Keccak-256, and nothing in the repo names its circuit, prover or setup. What it shows:
 
 - 2 public inputs, `[63, 7]`, and `power = 3`, so an 8-point evaluation domain; coset generators `k1 = 2` and `k2 = 3`; selectors `q_r` and `q_c` are the point at infinity.
-- Its transcript hashes compressed points with Keccak-256, so stock SnarkJS didn't make it. No released prover is known to make proofs in that format ([PLONK report §4](./plonk-implementation-report.md#4-protocol-walkthrough), [#30](https://github.com/ADAOcommunity/zk/issues/30)).
+- Its prover hashed compressed points with Keccak-256, so stock SnarkJS didn't make it. No released prover is known to make proofs in that format, so this fixture can't be regenerated or extended.
 
-So the PLONK fixture can't be regenerated or extended. Once #30 settles the transcript, it should be replaced by one made from a recorded circuit with a named prover, as part of [#31](https://github.com/ADAOcommunity/zk/issues/31).
+The test constants are that proof's affine coordinates compressed as [Groth16](#groth16) describes.

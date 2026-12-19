@@ -1,3 +1,5 @@
+use aiken/crypto/bls12_381/g1
+use aiken/crypto/bls12_381/g2
 use aiken/primitive/bytearray
 use common/common.{bls12_381_base_prime, bls12_381_half_prime}
 
@@ -102,6 +104,34 @@ pub fn g2_affine_compress(point: G2Affine) -> ByteArray {
       // Return compressed form: [c1_with_flags | c0] (96 bytes total)
       bytearray.concat(bytearray.concat(compressed_first_byte, rest_x1), x0)
     }
+  }
+}
+
+/// The point as a native `G1Element`. Fails unless `g1_affine_valid(point)`
+/// and the point is in the prime-order subgroup, which `g1.decompress`
+/// checks.
+pub fn g1_affine_decode(point: G1Affine) -> G1Element {
+  g1.decompress(g1_affine_compress(point))
+}
+
+/// The point as a native `G2Element`, with the same checks as
+/// `g1_affine_decode`.
+pub fn g2_affine_decode(point: G2Affine) -> G2Element {
+  g2.decompress(g2_affine_compress(point))
+}
+
+/// The 96 bytes SnarkJS writes for a G1 point in its PLONK transcript
+/// (ffjavascript's `toRprUncompressed`): `x` then `y`, 48 big-endian bytes
+/// each, or 96 zero bytes for the point at infinity. ZCash's uncompressed
+/// encoding is the same except at infinity, where it sets the 0x40 flag.
+///
+/// The point isn't checked. Bytes hashed from an unchecked `y` aren't tied to
+/// any one point, so decode the same value with `g1_affine_decode`, which
+/// fails unless `y` is the point's own coordinate.
+pub fn g1_affine_uncompressed(point: G1Affine) -> ByteArray {
+  when point is {
+    G1Infinity -> bytearray.from_int_big_endian(0, 96)
+    G1Point { x, y } -> bytearray.concat(x, y)
   }
 }
 

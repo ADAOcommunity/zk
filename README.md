@@ -10,7 +10,7 @@ This implementation is designed for Plutus v3, leveraging its built-in BLS12-381
 
 ## Status
 
-All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 93/93 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
+All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 106/106 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
 
 ### Groth16
 
@@ -30,9 +30,9 @@ Wishlist:
 
 Status: Optimizing
 
-The Plonk implementation ([`lib/plonk`](./lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring done around point compression to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript over compressed points. Stock SnarkJS hashes uncompressed points instead, so proofs from `snarkjs plonk prove` don't verify here ([#30](https://github.com/ADAOcommunity/zk/issues/30)). It's tested against an externally-generated proof/verification-key fixture, including rejection of tampered proofs and mismatched public inputs. [Implementation report](./docs/plonk-implementation-report.md).
+The Plonk implementation ([`lib/plonk`](./lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript hashed the way SnarkJS hashes it, so proofs from stock SnarkJS verify. It's tested against a proof made with SnarkJS 0.8.0, including rejection of tampered proofs and mismatched public inputs, and [`scripts/plonk_snarkjs_to_aiken.py`](./scripts/plonk_snarkjs_to_aiken.py) converts SnarkJS's key and proof files into this library's types. [`lib/plonk/compressed.ak`](./lib/plonk/compressed.ak) takes keys and proofs as compressed points, for provers that hash them that way. [Implementation report](./docs/plonk-implementation-report.md).
 
-In a validator with a fixed key, a verification measures about 4.55M memory and 7.93B CPU at 2 public inputs, and each further input adds about 1.9M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to about 5 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
+In a validator with a fixed key, a verification measures about 4.92M memory and 6.70B CPU at 2 public inputs, and each further input adds about 1.86M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to 6 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
