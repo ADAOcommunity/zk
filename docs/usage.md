@@ -93,39 +93,35 @@ With the full key from the tests, this validator compiles to 3,420 bytes. A real
 
 ## PLONK
 
-Read this before choosing PLONK: **stock SnarkJS PLONK proofs don't verify with this library** ([#30](https://github.com/ADAOcommunity/zk/issues/30)), and no released prover is known to make proofs it accepts. Each public input also costs a lot (see [Costs](#costs)).
+Proofs from stock SnarkJS verify (`snarkjs plonk prove` or `plonk fullprove`, on BLS12-381). For a prover that hashes compressed points instead, see [Compressed points](#compressed-points). Each public input costs a lot, so at most 6 fit a transaction (see [Costs](#costs)).
 
-The flow is three calls: `plonk_prepare_preinputs` decompresses the key, `plonk_prepare_proof` decompresses the proof and works out its Lagrange inverses, and `verify_plonk` checks it.
+The flow is three calls: `plonk_prepare_preinputs` checks and decodes the key, `plonk_prepare_proof` checks and decodes the proof and works out its Lagrange inverses, and `verify_plonk` checks it.
 
 ```aiken
-use aiken/crypto/bls12_381/scalar
 use cardano/transaction.{OutputReference, Transaction}
+use common/blst_affine.{G1Infinity, G1Point, G2Point}
 use plonk/preinputs.{PlonkPreInputs, plonk_prepare_preinputs}
 use plonk/proofs.{PlonkProof, plonk_prepare_proof}
 use plonk/verifier.{verify_plonk}
 
-// Your circuit's verification key, as compressed points.
-const vk_bytes: PlonkPreInputs =
+// Your circuit's verification key, as scripts/plonk_snarkjs_to_aiken.py prints it.
+const vkey: PlonkPreInputs =
   PlonkPreInputs {
+    n_public: 2,
     power: 3,
-    k1: scalar.from_int(2),
-    k2: scalar.from_int(3),
-    q_m: #"…",
-    q_l: #"…",
-    q_r: #"…",
-    q_o: #"…",
-    q_c: #"…",
-    s_sig1: #"…",
-    s_sig2: #"…",
-    s_sig3: #"…",
-    x2: #"…",
+    k1: 2,
+    k2: 3,
+    q_m: G1Point { x: #"…", y: #"…" },
+    q_l: G1Point { x: #"…", y: #"…" },
+    q_r: G1Infinity,
+    q_o: G1Point { x: #"…", y: #"…" },
+    q_c: G1Infinity,
+    s_sig1: G1Point { x: #"…", y: #"…" },
+    s_sig2: G1Point { x: #"…", y: #"…" },
+    s_sig3: G1Point { x: #"…", y: #"…" },
+    x2: G2Point { x: (#"…", #"…"), y: (#"…", #"…") },
+    w: 28761180743467419819834788392525162889723178799021384024940474588120723734663,
   }
-
-// The domain generator and the number of public inputs (SnarkJS's `w` and `nPublic`).
-const w: Int =
-  28761180743467419819834788392525162889723178799021384024940474588120723734663
-
-const n_public: Int = 2
 
 pub type PlonkRedeemer {
   public_inputs: List<Int>,
@@ -139,7 +135,7 @@ validator plonk_gate {
     _own_ref: OutputReference,
     _self: Transaction,
   ) {
-    let vk = plonk_prepare_preinputs(vk_bytes, scalar.from_int(w), n_public)
+    let vk = plonk_prepare_preinputs(vkey)
     let proof = plonk_prepare_proof(vk, redeemer.public_inputs, redeemer.proof)
     verify_plonk(vk, redeemer.public_inputs, proof)
   }
@@ -150,11 +146,28 @@ validator plonk_gate {
 }
 ```
 
-With the key from the tests, this compiles to 11,382 bytes.
+With the key from the tests, this compiles to 6,591 bytes.
 
-- Keep the key as compressed bytes and prepare it in the validator, as above. A validator holding the prepared key as a constant (`const vk = prepare_affine_vkey(...)`) compiled to 24,972 bytes, over the 16,384-byte transaction limit.
-- The fields map from SnarkJS's PLONK `verification_key.json` as `Qm`, `Ql`, `Qr`, `Qo`, `Qc` → `q_m` … `q_c`, `S1`, `S2`, `S3` → `s_sig1` … `s_sig3`, and `X_2` → `x2`, with `power`, `k1`, `k2`, `w` and `nPublic` as named. G1 points are 48 bytes and `x2` is 96 bytes, in the same encoding as Groth16's.
-- `PlonkProof` takes the nine commitments as compressed G1 bytes and the six evaluations (`a_eval`, `b_eval`, `c_eval`, `s_sig1_p`, `s_sig2_p`, `z_omega`) as integers in `[0, r)`.
+- `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. It prints only the constants, so add the `common/blst_affine`, `plonk/preinputs` and `plonk/proofs` imports they use, as above, and run `aiken fmt`. `--help` lists the options, including the constants' names. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
+- Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,604 bytes, over the 16,384-byte transaction limit.
+- The script doesn't make redeemers, so your off-chain code has to encode the proof it submits. As `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
+
+### Compressed points
+
+A PLONK proof's challenges come from hashing its points, so the verifier has to hash them in the same encoding as the prover. SnarkJS hashes each point's `x` and `y`. If your prover hashes the 48-byte compressed encoding instead, with the rest of the transcript as SnarkJS has it, use `plonk/compressed`. `verify_plonk` is the same:
+
+```aiken
+let vk = plonk_prepare_compressed_preinputs(vkey)
+let proof =
+  plonk_prepare_compressed_proof(vk, redeemer.public_inputs, redeemer.proof)
+verify_plonk(vk, redeemer.public_inputs, proof)
+```
+
+- `CompressedPlonkPreInputs` and `CompressedPlonkProof` have the same fields as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` in the encoding [`test-fixtures.md`](./test-fixtures.md#groth16) describes: 48 bytes for G1 and 96 for `x2`.
+- **Compressing a SnarkJS proof doesn't make it verify this way.** Its challenges came from each point's `y`, which compression drops. Use the affine types for SnarkJS.
+- Prepare the key and the proof with the same module. Mixing the two rejects every honest proof.
+- A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,071 bytes this way.
+- No released prover is known to use this transcript. perturbing's `snarkjs-cardano` fork has one over compressed points, but its `plonk prove` uses Blake2b-224, which this library doesn't support.
 
 ## Bulletproofs
 
@@ -195,11 +208,12 @@ A transaction's scripts together may use at most 14M memory units and 10B CPU un
 | Verifier | What runs | Memory | CPU |
 |---|---|---|---|
 | Groth16, 2 public inputs | `verify_compressed` | 89.6K | 2.80B |
-| PLONK, 2 public inputs | the three calls in the example above | 4.55M | 7.93B |
-| PLONK, each further input | | +1.9M | +0.61B |
+| PLONK, 2 public inputs | the three calls in the example above | 4.92M | 6.70B |
+| PLONK, 2 public inputs, compressed points | the three calls in [Compressed points](#compressed-points) | 4.52M | 6.52B |
+| PLONK, each further input, either way | | +1.86M | +0.61B |
 | Bulletproofs, `n = 8` | `setup(8)` and `verify` | 3.16M | 7.81B |
 
-PLONK therefore fits a transaction only up to about 5 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.23M memory and 0.28B CPU. The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
+PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.23M memory and 0.28B CPU. The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
 
 ## Reference
 
@@ -213,21 +227,23 @@ Every public function and type a validator would use. Decoders **fail** (an erro
 | `CompressedProof` | `a`, `b`, `c` | The proof as compressed points. Can be decoded from `Data`. |
 | `verify_compressed` | `vk: CompressedVK`, `proof: CompressedProof`, `inputs: List<Int>` | Decompresses both, then `verify`. Fails if a point doesn't decompress. |
 | `verify` | `vk: VerifierKey`, `proof: Proof`, `inputs: List<Int>` | `False` unless there is one input per `vkIC` entry after the first, each in `[0, r)`, and the pairing check holds. Fails if `vkIC` is empty. |
-| `uncompress_vk`, `uncompress_proof` | the compressed type | Decompress to `VerifierKey` and `Proof`, whose points can't come from `Data`. Fail on an invalid point. |
+| `uncompress_vk`, `uncompress_proof` | the compressed type | Decompress to `VerifierKey` and `Proof`. Fail on an invalid point. |
 | `derive` | `vk_ic: List<G1Element>`, `public: List<Int>`, `result: G1Element` | Returns `result + Σ inputᵢ · ICᵢ`. Fails if the two lists differ in length. |
 | `pairing_check` | `a`, `b`, `c`, `delta`, `alpha`, `beta`, `k`, `gamma` | The pairing equation alone, with no input checks. |
 
-### `plonk/preinputs`, `plonk/proofs`, `plonk/verifier`
+### `plonk/preinputs`, `plonk/proofs`, `plonk/compressed`, `plonk/verifier`
 
 | Name | Takes | Does |
 |---|---|---|
-| `PlonkPreInputs` | `power`, `k1`, `k2`, `q_m` … `q_c`, `s_sig1` … `s_sig3`, `x2` | The key as compressed points (see [PLONK](#plonk)). |
-| `plonk_prepare_preinputs` | `inputs: PlonkPreInputs`, `generator: State<Scalar>`, `n_public: Int` | Decompresses the key and builds the evaluation domain. Fails on an invalid point. |
-| `PlonkProof` | nine commitments as `ByteArray`, six evaluations as `Int` | The proof as plain data. Can be decoded from `Data`. |
-| `plonk_prepare_proof` | `preinputs`, `pub_inputs: List<Int>`, `proof: PlonkProof` | Decompresses the proof and computes its Lagrange inverses. Fails on an invalid point or an evaluation outside `[0, r)`. |
+| `PlonkPreInputs` | `n_public`, `power`, `k1`, `k2`, `q_m` … `q_c` and `s_sig1` … `s_sig3` as `G1Affine`, `x2` as `G2Affine`, `w` | The key, one field per field of SnarkJS's `verification_key.json` (see [PLONK](#plonk)). Can be decoded from `Data`. |
+| `plonk_prepare_preinputs` | `inputs: PlonkPreInputs` | Checks and decodes the key and builds the evaluation domain. Fails on an invalid point. |
+| `PlonkProof` | nine commitments as `G1Affine`, six evaluations as `Int` | The proof, one field per field of SnarkJS's `proof.json`. Can be decoded from `Data`. |
+| `plonk_prepare_proof` | `preinputs`, `pub_inputs: List<Int>`, `proof: PlonkProof` | Checks and decodes the proof and computes its Lagrange inverses. Fails on an invalid point or an evaluation outside `[0, r)`. |
+| `CompressedPlonkPreInputs`, `CompressedPlonkProof` | as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` | The key and proof for a prover that hashes compressed points (see [Compressed points](#compressed-points)). Can be decoded from `Data`. |
+| `plonk_prepare_compressed_preinputs`, `plonk_prepare_compressed_proof` | as the two prepare functions above, with the compressed types | The same, for the compressed types. |
 | `verify_plonk` | `preinputs`, `pub_inputs: List<Int>`, `proof: PreparedPlonkProof` | `False` unless there are exactly `n_public` inputs, each in `[0, r)`, one Lagrange inverse per generator (`max(1, n_public)` of them), and the pairing check holds. |
 
-`plonk/raw_affine` has the same entry points for keys and proofs given as affine coordinates (`AffineVerificationKey`, `AffineProof`, `prepare_affine_vkey`, `prepare_affine_proof`, using `common/blst_affine`'s `G1Point` and `G2Point`). The tests use them; a validator is better off with compressed bytes, which are smaller and cheaper.
+`plonk/transcript` has the Fiat–Shamir transcript the others share, and `HashedPoint`, the opaque type of the points in a `PreparedPlonkProof`. The prepare functions make them, so a validator doesn't need to.
 
 ### `bullet/bullet`
 
@@ -242,7 +258,7 @@ Every public function and type a validator would use. Decoders **fail** (an erro
 
 ### `common/*`
 
-Shared helpers the verifiers call, which a validator rarely needs: `check_public_inputs` and `scalar_in_field` (`common/inputs`, the count and range checks), `g1_affine_compress`, `g2_affine_compress`, `g1_affine_valid`, `g2_affine_valid` and `g1_on_curve` (`common/blst_affine`), and the BLS12-381 constants, `concat_and_keccak_256`, `scalar_sum` and `g1_sum` (`common/common`).
+Shared helpers the verifiers call, which a validator rarely needs: `check_public_inputs` and `scalar_in_field` (`common/inputs`, the count and range checks), the point types `G1Affine` and `G2Affine` with `g1_affine_compress`, `g2_affine_compress`, `g1_affine_decode`, `g2_affine_decode`, `g1_affine_uncompressed`, `g1_affine_valid`, `g2_affine_valid` and `g1_on_curve` (`common/blst_affine`), and the BLS12-381 constants, `concat_and_keccak_256`, `scalar_sum` and `g1_sum` (`common/common`).
 
 ## Troubleshooting
 
@@ -250,13 +266,15 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **The transaction is over budget.** Check the [Costs](#costs): PLONK grows by about 0.61B CPU per public input, and Bulletproofs hasn't been measured past `n = 8` here; one respondent to the developer feedback measured 9.25B CPU at `n = 16` and 16.41B at `n = 32` ([#38](https://github.com/ADAOcommunity/zk/issues/38)). The limits cover every script in the transaction together.
 
-**The script is too large.** A key held as a prepared constant makes the script grow past the 16,384-byte limit: keep PLONK keys as compressed bytes and call `setup` in the validator for Bulletproofs ([PLONK](#plonk), [Bulletproofs](#bulletproofs)).
+**The script is too large.** A key held as a prepared constant makes the script grow past the 16,384-byte limit: keep the PLONK key as a `PlonkPreInputs` and call `plonk_prepare_preinputs` in the validator, and call `setup` in the validator for Bulletproofs ([PLONK](#plonk), [Bulletproofs](#bulletproofs)).
 
 **A point fails to decompress.** It isn't in the ZCash compressed encoding. Usual causes: SnarkJS's decimal coordinates passed straight in, an uncompressed point, a missing flag bit, or a G2 point with `c0` before `c1`. [`test-fixtures.md`](./test-fixtures.md#groth16) gives the encoding.
 
 **A Groth16 proof that SnarkJS accepts returns `False`.** Check the public inputs: SnarkJS's order (outputs first), one per `vkIC` entry after the first, and each already reduced below `r`. Then check that the key is the one that made the proof.
 
-**A PLONK proof from SnarkJS returns `False`.** Expected for now: the transcripts differ ([#30](https://github.com/ADAOcommunity/zk/issues/30)).
+**A PLONK proof that SnarkJS accepts returns `False`.** Check the public inputs as for Groth16: SnarkJS's order, exactly `n_public` of them, each below `r`. Then check that the key is the one that made the proof, and that both were converted field for field, for instance with `scripts/plonk_snarkjs_to_aiken.py`. If you compressed the proof's points, use the affine types instead ([Compressed points](#compressed-points)).
+
+**`plonk_prepare_preinputs` or `plonk_prepare_proof` fails.** A point isn't on the curve, or a coordinate isn't exactly 48 bytes below `p`; or, for the proof, an evaluation isn't in `[0, r)`. The usual cause is a coordinate converted with the wrong length or byte order, or `c0` and `c1` swapped in `x2`.
 
 **`aiken build` refuses a validator that takes a `BulletproofVerificationKey` as its redeemer, datum or parameter.** That's on purpose: the key must come from `setup` ([Verification keys](#verification-keys)).
 
