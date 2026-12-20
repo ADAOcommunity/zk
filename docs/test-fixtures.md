@@ -28,7 +28,7 @@ The key is ak-381's `3_fac/verification_key.json`. Compressing the coordinates i
 
 The fields map as `vk_alpha_1` → `alpha`, `vk_beta_2` → `beta`, `vk_gamma_2` → `gamma`, `vk_delta_2` → `delta`, `IC` → `vkIC` (same order), and `pi_a`, `pi_b`, `pi_c` → `a`, `b`, `c`. The values in `public.json` are the public inputs, as `Int`s in the same order. ak-381's [`conversion/index.js`](https://github.com/Modulo-P/ak-381/blob/d1325ba5ea88/conversion/index.js) does this conversion.
 
-**Making another proof for the same key.** In an ak-381 checkout, these commands should compile the circuit and prove it with the committed key. They follow ak-381's `groth16.sh` but haven't been run for this library:
+**Making another proof for the same key.** In an ak-381 checkout at the commit above, with SnarkJS 0.8.0 and circom 2.2.3, these commands compile the circuit, prove it with the committed key, and convert the key and proof:
 
 ```sh
 mkdir -p build
@@ -37,9 +37,14 @@ echo '{"x1": 7, "x2": 13, "x3": 97}' > build/input.json
 node build/3_fac_js/generate_witness.js build/3_fac_js/3_fac.wasm build/input.json build/witness.wtns
 snarkjs groth16 prove 3_fac/3_fac_final.zkey build/witness.wtns build/proof.json build/public.json
 snarkjs groth16 verify 3_fac/verification_key.json build/public.json build/proof.json
+npm install --prefix conversion
+cp 3_fac/verification_key.json build/
+bash convert.sh build
 ```
 
-Groth16 proofs are randomized, so a new proof has different bytes from the tests' even for the same inputs; it should still verify against the same key. A worked example with your own circuit, and a converter in this repo, are [#31](https://github.com/ADAOcommunity/zk/issues/31).
+The last command prints the key and the proof as hex, ready for `CompressedVK` and `CompressedProof`. ak-381 labels them "Uncompressed", but they are the compressed bytes.
+
+These commands were run for this page. The committed proving key holds the key the tests use, and the new proof, for public values `[8827, 7]`, verified in SnarkJS and with this library's `verify_compressed`. Groth16 proofs are randomized, so a new proof has different bytes from the tests' even for the same inputs. A worked example with your own circuit, and a converter in this repo, are [#31](https://github.com/ADAOcommunity/zk/issues/31).
 
 ## PLONK
 
