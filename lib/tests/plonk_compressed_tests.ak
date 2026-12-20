@@ -25,8 +25,8 @@ use tests/plonk_tests.{test_plonk_proof, test_plonk_pub_inputs, test_plonk_vkey}
 // Fixture
 // ---------------------------------------------------------------------------
 
-// A proof whose prover hashed compressed points. Its source isn't recorded;
-// see docs/test-fixtures.md.
+// A proof whose prover hashed compressed points, made with an early version of
+// perturbing's SnarkJS fork; see docs/test-fixtures.md.
 
 pub const test_compressed_plonk_vkey: CompressedPlonkPreInputs =
   CompressedPlonkPreInputs {

@@ -95,9 +95,12 @@ snarkjs zkey export verificationkey multiplier.zkey verification_key.json
 
 Used by `lib/tests/plonk_compressed_tests.ak`.
 
-**Source: not recorded.** The proof arrived in commit `cdfbae7` (July 2026), in the change that moved the transcript from Blake2b-224 to Keccak-256, and nothing in the repo names its circuit, prover or setup. What it shows:
+**Source:** made for this library in July 2026 (commit `cdfbae7`) with the first version of perturbing's SnarkJS fork, [`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29) (October 2023). Its transcript hashes compressed points with Keccak-256, where stock SnarkJS hashes uncompressed ones. Since May 2024 the fork has used Blake2b-224 instead, so only its earlier commits make proofs for this path.
 
-- 2 public inputs, `[63, 7]`, and `power = 3`, so an 8-point evaluation domain; coset generators `k1 = 2` and `k2 = 3`; selectors `q_r` and `q_c` are the point at infinity.
-- Its prover hashed compressed points with Keccak-256, so stock SnarkJS didn't make it. No released prover is known to make proofs in that format, so this fixture can't be regenerated or extended.
+- **Public inputs:** `[63, 7]`, with `power = 3`, so an 8-point evaluation domain, and coset generators `k1 = 2` and `k2 = 3`.
+- **Circuit:** the file isn't in this repo. The key has `q_o = -q_m`, and `q_r` and `q_c` at infinity, which is what a single `c = a · b` constraint gives; the public inputs fit that, as 63 = 7 · 9.
+- **Setup:** the proving key isn't here either, so another proof needs a new key. Make one with the commands under [PLONK](#plonk) and the fork's `snarkjs` in place of the stock one. That hasn't been run for this page.
+
+It replaced the proof and key from perturbing's [`plutus-plonk-example`](https://github.com/perturbing/plutus-plonk-example/tree/ee78f4a/test-vectors), which the library was tested with while its transcript used Blake2b-224.
 
 The test constants are that proof's affine coordinates compressed as [Groth16](#groth16) describes.
