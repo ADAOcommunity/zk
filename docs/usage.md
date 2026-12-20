@@ -148,9 +148,9 @@ validator plonk_gate {
 
 With the key from the tests, this compiles to 6,591 bytes.
 
-- `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
+- `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. It prints only the constants, so add the `common/blst_affine`, `plonk/preinputs` and `plonk/proofs` imports they use, as above, and run `aiken fmt`. `--help` lists the options, including the constants' names. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
 - Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,604 bytes, over the 16,384-byte transaction limit.
-- As `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
+- The script doesn't make redeemers, so your off-chain code has to encode the proof it submits. As `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
 
 ### Compressed points
 

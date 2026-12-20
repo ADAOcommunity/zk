@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write SnarkJS PLONK output as Aiken constants for this library.
+r"""Write SnarkJS PLONK output as Aiken constants for this library.
 
 Reads any of SnarkJS's `verification_key.json`, `proof.json` and
 `public.json` for a PLONK proof on BLS12-381, and prints a constant for
@@ -11,8 +11,16 @@ verifier can hash it uncompressed, as SnarkJS's transcript does.
     python scripts/plonk_snarkjs_to_aiken.py \
         --vk verification_key.json --proof proof.json --public public.json
 
-Run `aiken fmt` on the file you paste the output into. Only the standard
-library is used.
+Paste the output into an Aiken file, add these imports (leave out any the
+constants don't use), and run `aiken fmt`:
+
+    use common/blst_affine.{G1Infinity, G1Point, G2Point}
+    use plonk/preinputs.{PlonkPreInputs}
+    use plonk/proofs.{PlonkProof}
+
+The output is Aiken source, for a validator's key and for tests. It isn't a
+redeemer: docs/usage.md gives a `PlonkProof`'s `Data` layout, for off-chain
+code that submits one. Only the standard library is used.
 """
 
 import argparse
@@ -132,13 +140,27 @@ def const(name, type_name, fields):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--vk", help="SnarkJS verification_key.json")
     parser.add_argument("--proof", help="SnarkJS proof.json")
     parser.add_argument("--public", help="SnarkJS public.json")
-    parser.add_argument("--vk-name", default="plonk_vkey")
-    parser.add_argument("--proof-name", default="plonk_proof")
-    parser.add_argument("--public-name", default="plonk_pub_inputs")
+    parser.add_argument(
+        "--vk-name",
+        default="plonk_vkey",
+        help="name of the key constant (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--proof-name",
+        default="plonk_proof",
+        help="name of the proof constant (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--public-name",
+        default="plonk_pub_inputs",
+        help="name of the public inputs constant (default: %(default)s)",
+    )
     args = parser.parse_args()
     if not (args.vk or args.proof or args.public):
         parser.error("give at least one of --vk, --proof, --public")
