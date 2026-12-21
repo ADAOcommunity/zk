@@ -18,6 +18,16 @@ constants don't use), and run `aiken fmt`:
     use plonk/preinputs.{PlonkPreInputs}
     use plonk/proofs.{PlonkProof}
 
+With `--compressed`, the types are `CompressedPlonkPreInputs` and
+`CompressedPlonkProof` (plonk/compressed), with each point in its compressed
+ZCash encoding, and the import is:
+
+    use plonk/compressed.{CompressedPlonkPreInputs, CompressedPlonkProof}
+
+That changes how the points are written, not what the prover hashed. Use it only
+for a prover whose transcript hashes compressed points, which stock SnarkJS's
+doesn't (docs/test-fixtures.md names one).
+
 The output is Aiken source, for a validator's key and for tests. It isn't a
 redeemer: docs/usage.md gives a `PlonkProof`'s `Data` layout, for off-chain
 code that submits one. Only the standard library is used.
@@ -74,6 +84,40 @@ def g2(point, where):
     )
 
 
+def is_larger(y):
+    """Whether y is the larger of y and p - y, the compressed sign bit."""
+    return 2 * y > P
+
+
+def g1_compressed(point, where):
+    x, y, z = point
+    if int(z) == 0:
+        return f'#"{"c0" + "00" * 47}"'
+    if int(z) != 1:
+        fail(f"{where}: expected affine coordinates (z = 1), got z = {z}")
+    fp_hex(y, where)
+    return compressed(fp_hex(x, where), is_larger(int(y)))
+
+
+def g2_compressed(point, where):
+    """x's c1, then its c0. The sign is c1's, or c0's when c1 is 0."""
+    (x0, x1), (y0, y1), (z0, z1) = point
+    if (int(z0), int(z1)) == (0, 0):
+        return f'#"{"c0" + "00" * 95}"'
+    if (int(z0), int(z1)) != (1, 0):
+        fail(f"{where}: expected affine coordinates (z = 1), got z = {point[2]}")
+    fp_hex(y0, where)
+    fp_hex(y1, where)
+    return compressed(
+        fp_hex(x1, where) + fp_hex(x0, where), is_larger(int(y1) or int(y0))
+    )
+
+
+def compressed(x_hex, larger):
+    flags = 0x80 | (0x20 if larger else 0)
+    return f'#"{int(x_hex[:2], 16) | flags:02x}{x_hex[2:]}"'
+
+
 def load(path, protocol):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
@@ -85,7 +129,8 @@ def load(path, protocol):
     return data
 
 
-def vk_const(vk, name):
+def vk_const(vk, name, compress):
+    to_g1, to_g2 = (g1_compressed, g2_compressed) if compress else (g1, g2)
     fields = [
         ("n_public", str(int(vk["nPublic"]))),
         ("power", str(int(vk["power"]))),
@@ -102,13 +147,14 @@ def vk_const(vk, name):
         ("s_sig2", "S2"),
         ("s_sig3", "S3"),
     ]:
-        fields.append((field, g1(vk[key], key)))
-    fields.append(("x2", g2(vk["X_2"], "X_2")))
+        fields.append((field, to_g1(vk[key], key)))
+    fields.append(("x2", to_g2(vk["X_2"], "X_2")))
     fields.append(("w", scalar(vk["w"], "w")))
-    return const(name, "PlonkPreInputs", fields)
+    return const(name, type_name("PlonkPreInputs", compress), fields)
 
 
-def proof_const(proof, name):
+def proof_const(proof, name, compress):
+    to_g1 = g1_compressed if compress else g1
     fields = []
     for field, key in [
         ("commitment_a", "A"),
@@ -121,7 +167,7 @@ def proof_const(proof, name):
         ("w_omega", "Wxi"),
         ("w_omega_zeta", "Wxiw"),
     ]:
-        fields.append((field, g1(proof[key], key)))
+        fields.append((field, to_g1(proof[key], key)))
     for field, key in [
         ("a_eval", "eval_a"),
         ("b_eval", "eval_b"),
@@ -131,12 +177,16 @@ def proof_const(proof, name):
         ("z_omega", "eval_zw"),
     ]:
         fields.append((field, scalar(proof[key], key)))
-    return const(name, "PlonkProof", fields)
+    return const(name, type_name("PlonkProof", compress), fields)
 
 
-def const(name, type_name, fields):
+def type_name(name, compress):
+    return "Compressed" + name if compress else name
+
+
+def const(name, type_, fields):
     body = ",\n".join(f"    {field}: {value}" for field, value in fields)
-    return f"pub const {name}: {type_name} =\n  {type_name} {{\n{body},\n  }}\n"
+    return f"pub const {name}: {type_} =\n  {type_} {{\n{body},\n  }}\n"
 
 
 def main():
@@ -146,6 +196,11 @@ def main():
     parser.add_argument("--vk", help="SnarkJS verification_key.json")
     parser.add_argument("--proof", help="SnarkJS proof.json")
     parser.add_argument("--public", help="SnarkJS public.json")
+    parser.add_argument(
+        "--compressed",
+        action="store_true",
+        help="write points compressed, for a prover that hashes them that way",
+    )
     parser.add_argument(
         "--vk-name",
         default="plonk_vkey",
@@ -167,9 +222,10 @@ def main():
 
     out = []
     if args.vk:
-        out.append(vk_const(load(args.vk, "plonk"), args.vk_name))
+        out.append(vk_const(load(args.vk, "plonk"), args.vk_name, args.compressed))
     if args.proof:
-        out.append(proof_const(load(args.proof, "plonk"), args.proof_name))
+        proof = load(args.proof, "plonk")
+        out.append(proof_const(proof, args.proof_name, args.compressed))
     if args.public:
         inputs = [scalar(x, "public input") for x in load(args.public, None)]
         out.append(f"pub const {args.public_name}: List<Int> = [{', '.join(inputs)}]\n")

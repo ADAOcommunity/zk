@@ -28,7 +28,7 @@ The key is ak-381's `3_fac/verification_key.json`. Compressing the coordinates i
 
 The fields map as `vk_alpha_1` → `alpha`, `vk_beta_2` → `beta`, `vk_gamma_2` → `gamma`, `vk_delta_2` → `delta`, `IC` → `vkIC` (same order), and `pi_a`, `pi_b`, `pi_c` → `a`, `b`, `c`. The values in `public.json` are the public inputs, as `Int`s in the same order. ak-381's [`conversion/index.js`](https://github.com/Modulo-P/ak-381/blob/d1325ba5ea88/conversion/index.js) does this conversion.
 
-**Making another proof for the same key.** In an ak-381 checkout, these commands should compile the circuit and prove it with the committed key. They follow ak-381's `groth16.sh` but haven't been run for this library:
+**Making another proof for the same key.** In an ak-381 checkout at the commit above, with SnarkJS 0.8.0 and circom 2.2.3, these commands compile the circuit, prove it with the committed key, and convert the key and proof:
 
 ```sh
 mkdir -p build
@@ -37,9 +37,14 @@ echo '{"x1": 7, "x2": 13, "x3": 97}' > build/input.json
 node build/3_fac_js/generate_witness.js build/3_fac_js/3_fac.wasm build/input.json build/witness.wtns
 snarkjs groth16 prove 3_fac/3_fac_final.zkey build/witness.wtns build/proof.json build/public.json
 snarkjs groth16 verify 3_fac/verification_key.json build/public.json build/proof.json
+npm install --prefix conversion
+cp 3_fac/verification_key.json build/
+bash convert.sh build
 ```
 
-Groth16 proofs are randomized, so a new proof has different bytes from the tests' even for the same inputs; it should still verify against the same key. A worked example with your own circuit, and a converter in this repo, are [#31](https://github.com/ADAOcommunity/zk/issues/31).
+The last command prints the key and the proof as hex, ready for `CompressedVK` and `CompressedProof`. ak-381 labels them "Uncompressed", but they are the compressed bytes.
+
+These commands were run for this page. The committed proving key holds the key the tests use, and the new proof, for public values `[8827, 7]`, verified in SnarkJS and with this library's `verify_compressed`. Groth16 proofs are randomized, so a new proof has different bytes from the tests' even for the same inputs. A worked example with your own circuit, and a converter in this repo, are [#31](https://github.com/ADAOcommunity/zk/issues/31).
 
 ## PLONK
 
@@ -90,9 +95,19 @@ snarkjs zkey export verificationkey multiplier.zkey verification_key.json
 
 Used by `lib/tests/plonk_compressed_tests.ak`.
 
-**Source: not recorded.** The proof arrived in commit `cdfbae7` (July 2026), in the change that moved the transcript from Blake2b-224 to Keccak-256, and nothing in the repo names its circuit, prover or setup. What it shows:
+**Source.** The circuit, key and input are the [PLONK fixture](#plonk)'s, so the public values are `[63, 7]` again. Only the proof differs: [`fixtures/plonk/compressed/proof.json`](../fixtures/plonk/compressed/proof.json). It was made with the first version of perturbing's SnarkJS fork, [`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29) (October 2023), whose transcript hashes compressed points with Keccak-256, where stock SnarkJS hashes uncompressed ones. A PLONK key doesn't depend on the transcript, so both provers can use the same one. Since May 2024 the fork has hashed with Blake2b-224 instead, so check out that commit and not its latest.
 
-- 2 public inputs, `[63, 7]`, and `power = 3`, so an 8-point evaluation domain; coset generators `k1 = 2` and `k2 = 3`; selectors `q_r` and `q_c` are the point at infinity.
-- Its prover hashed compressed points with Keccak-256, so stock SnarkJS didn't make it. No released prover is known to make proofs in that format, so this fixture can't be regenerated or extended.
+**Making another proof for the same key.** From `fixtures/plonk/`, with Git, Node.js and circom 2.2.3:
 
-The test constants are that proof's affine coordinates compressed as [Groth16](#groth16) describes.
+```sh
+mkdir -p build
+git clone --filter=blob:none --no-checkout https://github.com/perturbing/snarkjs-cardano.git build/snarkjs-cardano
+git -C build/snarkjs-cardano checkout 5e84e29
+npm ci --prefix build/snarkjs-cardano --omit=dev --ignore-scripts
+circom multiplier.circom --r1cs --wasm -p bls12381 -o build
+node build/snarkjs-cardano/build/cli.cjs plonk fullprove input.json build/multiplier_js/multiplier.wasm multiplier.zkey build/proof.json build/public.json
+node build/snarkjs-cardano/build/cli.cjs plonk verify verification_key.json build/public.json build/proof.json
+python ../../scripts/plonk_snarkjs_to_aiken.py --compressed --proof build/proof.json --public build/public.json
+```
+
+The fork's checkout takes about 230 MB. These are the commands that made the test proof, and the last one prints it as Aiken constants. The proof file holds each point's `x` and `y`, like stock SnarkJS's, and `--compressed` writes them in the encoding [Groth16](#groth16) describes. Add `--vk verification_key.json` to print the key as well; the tests compress the SnarkJS fixture's key instead. Stock SnarkJS 0.8.0 rejects this proof and the fork rejects the stock one, as this library's two paths do.
