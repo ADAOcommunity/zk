@@ -10,20 +10,20 @@ This implementation is designed for Plutus v3, leveraging its built-in BLS12-381
 
 ## Status
 
-All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 106/106 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
+All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 109/109 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
 
 ### Groth16
 
 Status: Complete (verifier)
 
-The Groth16 implementation ([`lib/groth`](./lib/groth)) is largely based on Modulo-P's [ak-381](https://github.com/Modulo-P/ak-381), with some ideas taken from [tarassh's implementation](https://github.com/tarassh/zkSNARK-under-the-hood/blob/main/groth16.py), and operates on native BLS12-381 pairing builtins throughout. It's tested against externally-generated proof/verification-key fixtures, both accepting valid proofs and rejecting a tampered one. [Implementation report](./docs/groth16-implementation-report.md).
+The Groth16 implementation ([`lib/groth`](./lib/groth)) is largely based on Modulo-P's [ak-381](https://github.com/Modulo-P/ak-381), with some ideas taken from [tarassh's implementation](https://github.com/tarassh/zkSNARK-under-the-hood/blob/main/groth16.py), and operates on native BLS12-381 pairing builtins throughout. It's tested against externally-generated proof/verification-key fixtures, both accepting valid proofs and rejecting a tampered one, and [`scripts/groth16_snarkjs_to_aiken.py`](./scripts/groth16_snarkjs_to_aiken.py) converts SnarkJS's key and proof files into this library's types. [Implementation report](./docs/groth16-implementation-report.md).
 
 - [x] Generic Groth16 proof verifier system
 - [x] Onchain verification tests
+- [x] Worked example with circom and SnarkJS ([`docs/circom-example.md`](./docs/circom-example.md))
 
 Wishlist:
 
-- [ ] Integration examples with circom and SnarkJS
 - [ ] Integration into a merkelized validator
 
 ### Plonk
@@ -36,11 +36,11 @@ In a validator with a fixed key, a verification measures about 4.92M memory and 
 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
+- [x] Worked example with circom and SnarkJS ([`docs/circom-example.md`](./docs/circom-example.md#the-same-circuit-with-plonk))
 
 Wishlist:
 
 - [ ] Optimize further to fit within Plutus resource limits
-- [ ] Integration examples with circom and SnarkJS
 - [ ] Integration into a merkelized validator
 
 ### Bulletproofs
@@ -95,6 +95,9 @@ docs/
   bulletproofs-implementation-report.md   "
   test-fixtures.md                      Where the Groth16 and PLONK test vectors came from
   usage.md                              Install, examples, reference and troubleshooting
+  circom-example.md                     From a circom circuit to a proof verified in Aiken
+fixtures/   The circuits, keys and proofs made for the tests, as SnarkJS writes them
+scripts/    Converters from SnarkJS's files to Aiken, and the check CI runs on them
 ```
 
 To work on the library:
@@ -164,7 +167,7 @@ validator groth_gate {
 }
 ```
 
-[`docs/usage.md`](./docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`docs/test-fixtures.md`](./docs/test-fixtures.md) shows how the test keys and proofs were made with circom and SnarkJS, and how to convert SnarkJS's output to this library's types.
+[`docs/usage.md`](./docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`docs/circom-example.md`](./docs/circom-example.md) goes from writing a circuit to verifying its proof in your own Aiken project, and [`docs/test-fixtures.md`](./docs/test-fixtures.md) shows how the test keys and proofs were made.
 
 ## Contributing
 

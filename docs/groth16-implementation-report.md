@@ -3,7 +3,7 @@
 - **Module:** `lib/groth/groth.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
-  - `aiken check` 3/3 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 106/106 across the package)
+  - `aiken check` 6/6 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 109/109 across the package)
   - `aiken fmt` clean
   - `aiken build` succeeds
 
@@ -62,7 +62,7 @@ The `Compressed*` types are the wire/datum format: standard 48-byte (G1) and 96-
 
 **Native decompression, no field simulation.** As in §4, every group element in this module is validated by the audited native builtin at the point it enters the system, rather than by coordinate-wise modular arithmetic of the package's own. The Bulletproofs report documents the same choice for the `bullet` module.
 
-**Tested against externally-generated fixtures, not self-generated proofs.** Because Groth16's setup and proving are out of scope for this codebase, the three tests in `lib/tests/groth_tests.ak` verify fixed, externally-produced `(VK, proof, public_inputs)` triples rather than round-tripping a proof this package generated itself. This is the inverse of the Bulletproofs module's testing posture (§7 of the Bulletproofs report), where prover and verifier are co-tested in-language; here, the verifier is the only thing this codebase owns, so the fixtures stand in for a circuit and ceremony this codebase cannot itself produce.
+**Tested against externally-generated fixtures, not self-generated proofs.** Because Groth16's setup and proving are out of scope for this codebase, the tests in `lib/tests/groth_tests.ak` verify fixed, externally-produced `(VK, proof, public_inputs)` triples rather than round-tripping a proof this package generated itself. This is the inverse of the Bulletproofs module's testing posture (§7 of the Bulletproofs report), where prover and verifier are co-tested in-language; here, the verifier is the only thing this codebase owns, so the fixtures stand in for a circuit and ceremony this codebase cannot itself produce.
 
 **A bare `Bool`, matching the rest of the package.** `verify`/`verify_compressed` return `Bool`, not a typed `Result`, for the same reason given in the Bulletproofs report: a Plutus validator ultimately reduces to accept/reject, and a bespoke error taxonomy per proof system isn't warranted.
 
@@ -74,23 +74,26 @@ Because decompression goes through the native builtins, every `G1Element`/`G2Ele
 
 ## 7. Testing and verification
 
-Three unit tests in `tests/groth_tests.ak` exercise this module against external fixtures, taken from Modulo-P's ak-381 and made with circom and SnarkJS ([`test-fixtures.md`](./test-fixtures.md) has the circuit, inputs and setup):
+Six unit tests in `tests/groth_tests.ak` exercise this module against external fixtures made with circom and SnarkJS: one from Modulo-P's ak-381 and one made for this package ([`test-fixtures.md`](./test-fixtures.md) has the circuits, inputs and setups):
 
 | Test | Verifies |
 |---|---|
 | `groth_verify_pass_1` | A genuine proof against a 2-public-input circuit verifies |
 | `groth_verify_fail_1` | A proof with `A` and `C` swapped is rejected (`test ... fail`) |
 | `groth_verify_pass_2` | A second genuine proof, different public inputs, same verification key, verifies |
+| `groth_verify_snarkjs` | A SnarkJS 0.8.0 proof for a second circuit, converted by `scripts/groth16_snarkjs_to_aiken.py`, verifies |
+| `groth_rejects_snarkjs_inputs_swapped` | The same proof with its two public inputs in the wrong order is rejected |
+| `groth_rejects_snarkjs_wrong_output` | The same proof with a different output is rejected |
 
 `tests/groth_props.ak` adds property-based tests (using `aiken-lang/fuzz`, 100 random cases each). `prop_*` tests state behaviour that must hold for any input. Its properties: changing any public input to another value in `[0, r)` is rejected; replacing any of `A`, `B` or `C` with an unrelated valid curve point is rejected; one to five extra inputs of any value are rejected ([#11](https://github.com/ADAOcommunity/zk/issues/11)); and an input shifted by `k · r` in either direction is rejected ([#12](https://github.com/ADAOcommunity/zk/issues/12)). Unit tests there cover too few inputs, `derive` failing on an extra input, and the range boundaries (`r - 1` passes the range check, `r` and `-1` don't). Each of these was checked against the unfixed code, where it fails. `tests/inputs_tests.ak` checks `check_public_inputs` itself: any in-range list passes for its own length and no other, and one out-of-range value anywhere fails it.
 
-All three unit tests measure identically: ~89.6K memory units and ~2.80B CPU units per `verify_compressed` call, of which the public-input check is ~23K memory and ~6M CPU - comfortably inside Cardano's per-transaction execution budget, and the cheapest of this package's three verifiers by a wide margin, as expected given Groth16's constant-size, pairing-only verification equation.
+All six unit tests measure almost identically: ~89.6K to ~90.1K memory units and ~2.80B CPU units per `verify_compressed` call, of which the public-input check is ~23K memory and ~6M CPU - comfortably inside Cardano's per-transaction execution budget, and the cheapest of this package's three verifiers by a wide margin, as expected given Groth16's constant-size, pairing-only verification equation.
 
 ## 8. Known limitations and roadmap
 
 - **No trusted-setup tooling.** This module consumes a `VerifierKey` but has no way to generate or attest to one; that must come from an external, circuit-specific ceremony this package neither runs nor audits.
 - **No on-chain prover, by design (§5).** Proof generation is out of scope; a production integration needs its own off-chain Groth16 prover (e.g. `snarkjs`, `arkworks`, or a `gnark` toolchain) feeding this verifier.
-- **Only two verification-key shapes have been exercised in tests**, both with `n_public = 2`. Larger `vkIC` vectors (more public inputs) are structurally supported by `derive`'s recursion but are unbenchmarked for execution-unit cost.
+- **Only two verification keys have been exercised in tests**, both with `n_public = 2`. Larger `vkIC` vectors (more public inputs) are structurally supported by `derive`'s recursion but are unbenchmarked for execution-unit cost.
 - **No on-chain entry point yet.** Like the other two modules in this package, how a validator obtains and trusts a given `VerifierKey`/proof pair (datum/redeemer wiring) is separate, follow-on work.
 - **No external cryptographic audit.** As with the rest of this package, internal design review only; not a substitute for a formal audit before mainnet or high-value use.
 
