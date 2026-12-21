@@ -164,10 +164,11 @@ verify_plonk(vk, redeemer.public_inputs, proof)
 ```
 
 - `CompressedPlonkPreInputs` and `CompressedPlonkProof` have the same fields as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` in the encoding [`test-fixtures.md`](./test-fixtures.md#groth16) describes: 48 bytes for G1 and 96 for `x2`.
+- `python scripts/plonk_snarkjs_to_aiken.py --compressed` prints these types from SnarkJS-format files.
 - **Compressing a SnarkJS proof doesn't make it verify this way.** Its challenges came from each point's `y`, which compression drops. Use the affine types for SnarkJS.
 - Prepare the key and the proof with the same module. Mixing the two rejects every honest proof.
 - A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,071 bytes this way.
-- Stock SnarkJS doesn't use this transcript. The first version of perturbing's SnarkJS fork does ([`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29)), and the test proof was made with it. Since May 2024 the fork's `plonk prove` uses Blake2b-224, which this library doesn't support.
+- Stock SnarkJS doesn't use this transcript. The first version of perturbing's SnarkJS fork does ([`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29)), and the test proof was made with it; [`test-fixtures.md`](./test-fixtures.md#plonk-compressed-points) has the commands. Since May 2024 the fork's `plonk prove` uses Blake2b-224, which this library doesn't support.
 
 ## Bulletproofs
 

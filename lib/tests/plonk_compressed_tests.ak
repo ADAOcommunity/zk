@@ -25,50 +25,11 @@ use tests/plonk_tests.{test_plonk_proof, test_plonk_pub_inputs, test_plonk_vkey}
 // Fixture
 // ---------------------------------------------------------------------------
 
-// A proof whose prover hashed compressed points, made with an early version of
-// perturbing's SnarkJS fork; see docs/test-fixtures.md.
+// A proof whose prover hashed compressed points, for the same circuit, key and
+// inputs as the SnarkJS fixture in `tests/plonk_tests`. It was made with an
+// early version of perturbing's SnarkJS fork; see docs/test-fixtures.md.
 
 pub const test_compressed_plonk_vkey: CompressedPlonkPreInputs =
-  CompressedPlonkPreInputs {
-    n_public: 2,
-    power: 3,
-    k1: 2,
-    k2: 3,
-    q_m: #"a2895f9dda8a8b871722a98a57cc32de4c1b476205de6e2b5393368c0c07394df510ab56cefb28b2ab2d00d6fcea967a",
-    q_l: #"b2672205791566028e1e3ea54d10a981e8d161b7e390f5ed842e4ec824861f2054f1a4d45616e1635682387fec8c8e84",
-    q_r: #"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    q_o: #"82895f9dda8a8b871722a98a57cc32de4c1b476205de6e2b5393368c0c07394df510ab56cefb28b2ab2d00d6fcea967a",
-    q_c: #"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
-    s_sig1: #"b9a0ba24835aae11d7572802e3b85f18d9da84ef65536a70fce44a0c05420a4f1ab4cd35e45527655ad5b76b3c31976e",
-    s_sig2: #"a3f4c8c8bf23ece96b83b3035ce9008ea285ed258b8103a2ecd8db75ca1f833ce64662a57d4224a074aa3634c2104681",
-    s_sig3: #"a21bc0dd888347929d8deeb2e8847989cc59cdb626fda84e0f960d348c5a8c8de5f336d56dd13f48a73e3596a4fe720a",
-    x2: #"ae0be8bf21c127ef7b0bbfcc0f36f35b8e3fdc5944886d7452ad1f76da5c2e5aaa2b43d77df8bdc5e84f50325a4fa286020c94e5a770f6135d2dbecf252478530c8cc8c3efc5238cdb89426b65c8ceb874d5d151b3c38d75500e9677a7a24b5e",
-    w: 28761180743467419819834788392525162889723178799021384024940474588120723734663,
-  }
-
-pub const test_compressed_plonk_proof: CompressedPlonkProof =
-  CompressedPlonkProof {
-    commitment_a: #"b33316421f42765a239bcd97ba6abc154fbfd9dcf82f907335f07b1e11eeba832d0f608a5b3260a3eca6a58f9af83b36",
-    commitment_b: #"ade6f882d37bffe8185cd79e53aec8495fd4ab66ed3d7c0dddd274cc5fd73def2ccd9e30ca203d332a42fa772b73b898",
-    commitment_c: #"8d3035fc9df96c933c0d6bb0f7e86022df03f72a7b9d0f510b0daaa7e46fe7ecda85dd8e5854735b240dc52961791efa",
-    commitment_z: #"af838c257f47048925be3c1c00a639be7f59110a961334586d7deb7135d96d87645fdf23fdad080a3806d792b1334271",
-    t_low: #"8c4f156a2e8d2c618dacc3758406670b142cd185abed4fc02afec30a5d4c89fa0d18100a63618d047b2c0dd0dd320f19",
-    t_mid: #"82930974dfb6af6bbb5f65e17868aff15f6508630d8a18fb8f5ef9b727810d7dafbc32edbb33ecc3645494c5b5443ad7",
-    t_high: #"aa6d9379c45d7084c812c9d6b1da838e886ab94e2451cf20b04fd8953f9783143daf4b8a36c4f6e94c897751604e9d10",
-    w_omega: #"b66b97b693f71744018bc54cb64910065695416fd9eb29d21fbbc0bf0ed2b70284b2e26226df9927c7e7369ccfb96e95",
-    w_omega_zeta: #"a59c83365353c82d28225168caf2cecf0b8bf051526905de84cc789504688e280f519f56d2300616d6759b40ec4b1fed",
-    a_eval: 22757212845473628986664301092572773725843860106781649491082133699785307937133,
-    b_eval: 51429051849495352387445623433681097795689954214627149917980353176226473881347,
-    c_eval: 48242326795347271969267233696976762494320046178030976356298515157950481259823,
-    s_sig1_p: 49194979834930093396344655415079764564343526505778221100851639750638575027756,
-    s_sig2_p: 12011587759165679750727880280659232729752930325587463363828179196808481389053,
-    z_omega: 24019962433584515698965513494582469296076614442597410659646743422950745162859,
-  }
-
-pub const test_compressed_pub_inputs: List<Int> = [63, 7]
-
-/// The SnarkJS fixture with its points compressed.
-const snarkjs_vkey_compressed: CompressedPlonkPreInputs =
   CompressedPlonkPreInputs {
     n_public: test_plonk_vkey.n_public,
     power: test_plonk_vkey.power,
@@ -86,6 +47,28 @@ const snarkjs_vkey_compressed: CompressedPlonkPreInputs =
     w: test_plonk_vkey.w,
   }
 
+pub const test_compressed_plonk_proof: CompressedPlonkProof =
+  CompressedPlonkProof {
+    commitment_a: #"adb1b12bd91ddb3239ed648f8093ecfb5cbe335037c5c8e44e7ced799e450a6a81f153561f55fdd33b1fd42d07d2d102",
+    commitment_b: #"b4b94717a39dbb03fa8389929b51e9bf3f8cefc0a269b51eec82772caa034b73c44b8883fad710af8b66e139c5c1e7b9",
+    commitment_c: #"8b12b9deecbd4cb7cc056cfbd4dba452c1ff57943586b83410d3ed53f6b1a7fd527873618f0175a271ee827a69b6168d",
+    commitment_z: #"b8de4d30d4eb546b96abefc1a7215c945e1e30edd81928a7010225e10b6900cdf0b74f26092039fe5143facbf9941d09",
+    t_low: #"b4c4e9572eb0bc7eccd2ebf844f83d363cfe08e6bb20bcc419383f5da5c348eec9c3270ebc5d3a3aaf5785839693af83",
+    t_mid: #"827ecd7339c1594b8683a9c85b24e0401e44c0adbe26d558b032ef759eb1bdbf112e560fbce6eaa79dd9253a2c3ebd15",
+    t_high: #"81b65761e33bd44c053ec58527bd0c51ed7038aafaecea790ff998f7e79cfb270c0e511c012415f07b3f6935bd7d8f8e",
+    w_omega: #"8d67967fea69d98c43c5df45bd561a4ed0388d753f3e2d3397cdfdeb5b4dfccc60bf60ae997200f8be7aedddcb84613f",
+    w_omega_zeta: #"a452c7d4323b67a798bece0d4f978c0f92bd19e0b9ce29a10c033c61c2e6d4b7c009fa79ae5b20ad650901970376ba18",
+    a_eval: 26779665172496842841823233106542967570721837008399631330495753276365204332361,
+    b_eval: 9622616965873527048574745882536412726966940044421734134023017912414975642809,
+    c_eval: 24884544558361823461855275393039305061523288440885964204896768673554693482504,
+    s_sig1_p: 9590152043234124087183624385036456048528011471683865459066858273474146827225,
+    s_sig2_p: 13341306285058377090454508519616938213843898962432645766798055839561392486839,
+    z_omega: 38381650116475395160705647889181005566397080435068539942280668217636692793512,
+  }
+
+pub const test_compressed_pub_inputs: List<Int> = test_plonk_pub_inputs
+
+/// The SnarkJS fixture's proof with its points compressed.
 const snarkjs_proof_compressed: CompressedPlonkProof =
   CompressedPlonkProof {
     commitment_a: g1_affine_compress(test_plonk_proof.commitment_a),
@@ -240,7 +223,7 @@ test prop_compressed_plonk_rejects_replaced_commitment(
 /// hashed each point's `x` and `y`, so the challenges differ.
 test compressed_snarkjs_proof_is_rejected() {
   !verifies(
-    snarkjs_vkey_compressed,
+    test_compressed_plonk_vkey,
     snarkjs_proof_compressed,
     test_plonk_pub_inputs,
   )
@@ -251,7 +234,7 @@ test compressed_snarkjs_proof_is_rejected() {
 test mixed_key_and_proof_paths_are_rejected() {
   let affine_key = plonk_prepare_preinputs(test_plonk_vkey)
   let compressed_key =
-    plonk_prepare_compressed_preinputs(snarkjs_vkey_compressed)
+    plonk_prepare_compressed_preinputs(test_compressed_plonk_vkey)
   and {
     !verify_plonk(
       preinputs: affine_key,

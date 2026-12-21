@@ -95,12 +95,19 @@ snarkjs zkey export verificationkey multiplier.zkey verification_key.json
 
 Used by `lib/tests/plonk_compressed_tests.ak`.
 
-**Source:** made for this library in July 2026 (commit `cdfbae7`) with the first version of perturbing's SnarkJS fork, [`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29) (October 2023). Its transcript hashes compressed points with Keccak-256, where stock SnarkJS hashes uncompressed ones. Since May 2024 the fork has used Blake2b-224 instead, so only its earlier commits make proofs for this path.
+**Source.** The circuit, key and input are the [PLONK fixture](#plonk)'s, so the public values are `[63, 7]` again. Only the proof differs: [`fixtures/plonk/compressed/proof.json`](../fixtures/plonk/compressed/proof.json). It was made with the first version of perturbing's SnarkJS fork, [`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29) (October 2023), whose transcript hashes compressed points with Keccak-256, where stock SnarkJS hashes uncompressed ones. A PLONK key doesn't depend on the transcript, so both provers can use the same one. Since May 2024 the fork has hashed with Blake2b-224 instead, so check out that commit and not its latest.
 
-- **Public inputs:** `[63, 7]`, with `power = 3`, so an 8-point evaluation domain, and coset generators `k1 = 2` and `k2 = 3`.
-- **Circuit:** the file isn't in this repo. The key has `q_o = -q_m`, and `q_r` and `q_c` at infinity, which is what a single `c = a · b` constraint gives; the public inputs fit that, as 63 = 7 · 9.
-- **Setup:** the proving key isn't here either, so another proof needs a new key. Make one with the commands under [PLONK](#plonk) and the fork's `snarkjs` in place of the stock one. That hasn't been run for this page.
+**Making another proof for the same key.** From `fixtures/plonk/`, with Git, Node.js and circom 2.2.3:
 
-It replaced the proof and key from perturbing's [`plutus-plonk-example`](https://github.com/perturbing/plutus-plonk-example/tree/ee78f4a/test-vectors), which the library was tested with while its transcript used Blake2b-224.
+```sh
+mkdir -p build
+git clone --filter=blob:none --no-checkout https://github.com/perturbing/snarkjs-cardano.git build/snarkjs-cardano
+git -C build/snarkjs-cardano checkout 5e84e29
+npm ci --prefix build/snarkjs-cardano --omit=dev --ignore-scripts
+circom multiplier.circom --r1cs --wasm -p bls12381 -o build
+node build/snarkjs-cardano/build/cli.cjs plonk fullprove input.json build/multiplier_js/multiplier.wasm multiplier.zkey build/proof.json build/public.json
+node build/snarkjs-cardano/build/cli.cjs plonk verify verification_key.json build/public.json build/proof.json
+python ../../scripts/plonk_snarkjs_to_aiken.py --compressed --proof build/proof.json --public build/public.json
+```
 
-The test constants are that proof's affine coordinates compressed as [Groth16](#groth16) describes.
+The fork's checkout takes about 230 MB. These are the commands that made the test proof, and the last one prints it as Aiken constants. The proof file holds each point's `x` and `y`, like stock SnarkJS's, and `--compressed` writes them in the encoding [Groth16](#groth16) describes. Add `--vk verification_key.json` to print the key as well; the tests compress the SnarkJS fixture's key instead. Stock SnarkJS 0.8.0 rejects this proof and the fork rejects the stock one, as this library's two paths do.
