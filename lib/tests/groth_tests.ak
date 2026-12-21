@@ -1,7 +1,8 @@
 use groth/groth.{CompressedProof, CompressedVK, verify_compressed}
 
-// The key and proofs come from Modulo-P's ak-381 (circuit 3_fac.circom, made
-// with SnarkJS); docs/test-fixtures.md has the circuit, inputs and setup.
+// The key and proofs in the first three tests come from Modulo-P's ak-381
+// (circuit 3_fac.circom, made with SnarkJS), and the rest from
+// fixtures/groth16. docs/test-fixtures.md has the circuits, inputs and setups.
 
 test groth_verify_pass_1() {
   //  Template of VK
@@ -85,4 +86,45 @@ test groth_verify_pass_2() {
   let public_values: List<Int> = [8827, 7]
 
   verify_compressed(vk, pk, public_values)
+}
+
+/// The circuit, key and proof in fixtures/groth16, as printed by
+/// scripts/groth16_snarkjs_to_aiken.py. CI checks that it still prints these.
+pub const snarkjs_groth_vkey: CompressedVK =
+  CompressedVK {
+    alpha: #"afeb8d5f20260dbb569d26daa0024f41f6d6908511d90b5e85669247d1bf08bdcc4a49958c15925a9e8c6ff2eff0b2af",
+    beta: #"8bc020213b066d8f238020dc2d0949604e52ff86b107a1f36da11458ca65616455ad0d5325187bbe598a00b8d705281901c5abab2dcb1a297ad1c4365fdf4c2513711c7d1e20b565ab44b528a67f8a71da51b455ce2a02704f6f2600d4b849aa",
+    gamma: #"93e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8",
+    delta: #"92b087b1b3cc3d472ba14300840b82a8e7c9be8a98fbaf96a2928fa17db6723337efe341842d4715dd346000a6d0bdd21008232958dfbc5e7ac0c9044305517fee542eaeb8584b59b7a095f37b2c11c40fcdcf7ef427fbd7a943ccc79c236fd3",
+    vkIC: [
+      #"aed0c914e6fd104dd47aae89e7ed9d38f7b28e1fafd8d6de19c31eb4a507e337d0a84b3041361ebce9598946f39fc876",
+      #"85473f320b310328f3940812724d01f0ea31eb56b73e313ce1d44305a7f92240d8a9ef09b54117b948c69d1cca7a8660",
+      #"8333c17ee81ddbf552a98d5f204ff93c5f273b4aef9c563196a1e606e6b3b3702596f4bf1a3263170d7654c0cbfdd8a9",
+    ],
+  }
+
+pub const snarkjs_groth_proof: CompressedProof =
+  CompressedProof {
+    a: #"a4d14c5996fd66bdadd939d062238fca7d52a5a6b7fd6aed18a19430d6c6a7a16d5ae6d453105db805e1c4c383e18a83",
+    b: #"b47808caf79b1558dbc4a59fafc86113c0907c08a12f1c825c877589846aef7c9427fe1b38ef591547666fd73c30d04318eba85075b1beafcfff860ac3b15310c7a95144b8923ac5dc4632ef02a30108c29d4c2dd504022ee206b4746a49eb5b",
+    c: #"a16d1a8980f6b3412096d5990745201bf26538bd88b4df61464dced24e8f37f62f1c55c3f1a6982285f7f35b847cb96d",
+  }
+
+pub const snarkjs_groth_inputs: List<Int> = [63, 7]
+
+test groth_verify_snarkjs() {
+  verify_compressed(
+    snarkjs_groth_vkey,
+    snarkjs_groth_proof,
+    snarkjs_groth_inputs,
+  )
+}
+
+/// SnarkJS puts outputs before inputs: `[c, b]`, not `[b, c]`.
+test groth_rejects_snarkjs_inputs_swapped() {
+  !verify_compressed(snarkjs_groth_vkey, snarkjs_groth_proof, [7, 63])
+}
+
+test groth_rejects_snarkjs_wrong_output() {
+  !verify_compressed(snarkjs_groth_vkey, snarkjs_groth_proof, [64, 7])
 }

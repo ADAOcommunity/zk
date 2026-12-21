@@ -34,30 +34,17 @@ code that submits one. Only the standard library is used.
 """
 
 import argparse
-import json
-import sys
 
-# BLS12-381 base field prime p and scalar field order r.
-P = 0x1A0111EA397FE69A4B1BA7B6434BACD764774B84F38512BF6730D2A0F6B0F6241EABFFFEB153FFFFB9FEFFFFFFFFAAAB
-R = 0x73EDA753299D7D483339D80809A1D80553BDA402FFFE5BFEFFFFFFFF00000001
-
-
-def fail(message):
-    sys.exit(f"plonk_snarkjs_to_aiken: {message}")
-
-
-def fp_hex(value, where):
-    n = int(value)
-    if not 0 <= n < P:
-        fail(f"{where}: coordinate {n} is not below p")
-    return n.to_bytes(48, "big").hex()
-
-
-def scalar(value, where):
-    n = int(value)
-    if not 0 <= n < R:
-        fail(f"{where}: {n} is not in [0, r)")
-    return str(n)
+from snarkjs_common import (
+    const,
+    fail,
+    fp_hex,
+    g1_compressed,
+    g2_compressed,
+    inputs_const,
+    load,
+    scalar,
+)
 
 
 def g1(point, where):
@@ -82,51 +69,6 @@ def g2(point, where):
         f'G2Point {{ x: (#"{fp_hex(x0, where)}", #"{fp_hex(x1, where)}"), '
         f'y: (#"{fp_hex(y0, where)}", #"{fp_hex(y1, where)}") }}'
     )
-
-
-def is_larger(y):
-    """Whether y is the larger of y and p - y, the compressed sign bit."""
-    return 2 * y > P
-
-
-def g1_compressed(point, where):
-    x, y, z = point
-    if int(z) == 0:
-        return f'#"{"c0" + "00" * 47}"'
-    if int(z) != 1:
-        fail(f"{where}: expected affine coordinates (z = 1), got z = {z}")
-    fp_hex(y, where)
-    return compressed(fp_hex(x, where), is_larger(int(y)))
-
-
-def g2_compressed(point, where):
-    """x's c1, then its c0. The sign is c1's, or c0's when c1 is 0."""
-    (x0, x1), (y0, y1), (z0, z1) = point
-    if (int(z0), int(z1)) == (0, 0):
-        return f'#"{"c0" + "00" * 95}"'
-    if (int(z0), int(z1)) != (1, 0):
-        fail(f"{where}: expected affine coordinates (z = 1), got z = {point[2]}")
-    fp_hex(y0, where)
-    fp_hex(y1, where)
-    return compressed(
-        fp_hex(x1, where) + fp_hex(x0, where), is_larger(int(y1) or int(y0))
-    )
-
-
-def compressed(x_hex, larger):
-    flags = 0x80 | (0x20 if larger else 0)
-    return f'#"{int(x_hex[:2], 16) | flags:02x}{x_hex[2:]}"'
-
-
-def load(path, protocol):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    if isinstance(data, dict):
-        if data.get("protocol") != protocol:
-            fail(f"{path}: protocol is {data.get('protocol')!r}, not {protocol!r}")
-        if data.get("curve") != "bls12381":
-            fail(f"{path}: curve is {data.get('curve')!r}, not 'bls12381'")
-    return data
 
 
 def vk_const(vk, name, compress):
@@ -184,11 +126,6 @@ def type_name(name, compress):
     return "Compressed" + name if compress else name
 
 
-def const(name, type_, fields):
-    body = ",\n".join(f"    {field}: {value}" for field, value in fields)
-    return f"pub const {name}: {type_} =\n  {type_} {{\n{body},\n  }}\n"
-
-
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -227,8 +164,7 @@ def main():
         proof = load(args.proof, "plonk")
         out.append(proof_const(proof, args.proof_name, args.compressed))
     if args.public:
-        inputs = [scalar(x, "public input") for x in load(args.public, None)]
-        out.append(f"pub const {args.public_name}: List<Int> = [{', '.join(inputs)}]\n")
+        out.append(inputs_const(load(args.public, None), args.public_name))
     print("\n".join(out), end="")
 
 
