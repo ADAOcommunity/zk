@@ -126,7 +126,7 @@ Add the package to your Aiken project, pinned to a commit (or a release tag once
 aiken packages add adaocommunity/zk --version <commit>
 ```
 
-It needs `aiken-lang/stdlib` 3.x. [`docs/usage.md`](./docs/usage.md#install) has the `aiken.toml` entry and details.
+With Aiken v1.1.21, use `aiken-lang/stdlib` 3.x: that compiler can't build stdlib 4. [`docs/usage.md`](./docs/usage.md#install) has the `aiken.toml` entry and details.
 
 ### Verify a proof
 

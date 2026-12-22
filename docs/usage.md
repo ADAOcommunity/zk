@@ -36,7 +36,7 @@ source = "github"
 ```
 
 - `version` takes a commit, a tag or a branch. Pin a commit, or a release tag once there is one: `main` moves, and any change to the library changes your validator's script and its hash.
-- The library is built against `aiken-lang/stdlib` 3.0.0, so use stdlib 3.x. `aiken new` puts 4.0.0 in a new project; `aiken packages upgrade aiken-lang/stdlib --version 3.0.0` changes it.
+- Use `aiken-lang/stdlib` 3.x; the library is built against 3.0.0. Aiken v1.1.21 can't compile stdlib 4, which uses syntax added in v1.1.24: `aiken check` stops with a parser error in `cardano/value.ak`, with or without this library. `aiken new` puts 4.0.0 in a new project, so change it with `aiken packages upgrade aiken-lang/stdlib --version 3.0.0`. [#42](https://github.com/ADAOcommunity/zk/issues/42) tracks moving to v1.1.24 and stdlib 4.
 - Import modules by their path, as the examples below do: `groth/groth`, `plonk/verifier`, `bullet/bullet` and so on. The paths aren't namespaced, so a folder of your own named `groth/`, `plonk/`, `bullet/`, `common/` or `tests/` can clash with them.
 
 ## Verification keys

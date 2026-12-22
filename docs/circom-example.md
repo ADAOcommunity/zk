@@ -101,7 +101,7 @@ aiken fmt
 aiken check
 ```
 
-Both tests should pass. `aiken new` picks stdlib 4, and this library needs 3.x, which is why the third command changes it. `main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
+Both tests should pass. The third command is there because `aiken new` picks stdlib 4.0.0, which Aiken v1.1.21 can't compile. `main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
 
 ## 6. Use it in a validator
 
