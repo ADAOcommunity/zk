@@ -2,3 +2,5 @@
 artifacts/
 # Aiken's project working directory
 build/
+# Python's bytecode cache for scripts/
+__pycache__/
