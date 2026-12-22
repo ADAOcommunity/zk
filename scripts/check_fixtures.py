@@ -54,7 +54,7 @@ def main():
             [sys.executable, ROOT / "scripts" / script, *args],
             cwd=ROOT,
             check=True,
-            capture_output=True,
+            stdout=subprocess.PIPE,  # stderr stays visible, so CI shows why one failed
             text=True,
         ).stdout
         tests = normalize((ROOT / path).read_text(encoding="utf-8"))
