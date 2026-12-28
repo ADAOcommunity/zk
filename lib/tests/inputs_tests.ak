@@ -41,17 +41,16 @@ test prop_check_public_inputs_range(
   ),
 ) {
   let i = index % list.length(xs)
-  let ys =
-    list.indexed_map(
-      xs,
-      fn(j, x) {
-        if j == i {
-          bad
-        } else {
-          x
-        }
-      },
-    )
+  let ys = list.indexed_map(
+    xs,
+    fn(j, x) {
+      if j == i {
+        bad
+      } else {
+        x
+      }
+    },
+  )
   !check_public_inputs(ys, list.length(ys))
 }
 

@@ -69,22 +69,24 @@ pub fn plonk_prepare_compressed_preinputs(
 ) -> PreparedPlonkPreInputs {
   // Destructured once, as in `plonk_prepare_preinputs`, so a constant key is
   // copied into the script only once.
-  let CompressedPlonkPreInputs {
-    n_public,
-    power,
-    k1,
-    k2,
-    q_m,
-    q_l,
-    q_r,
-    q_o,
-    q_c,
-    s_sig1,
-    s_sig2,
-    s_sig3,
-    x2,
-    w,
-  } = inputs
+  let  
+      CompressedPlonkPreInputs {
+        n_public,
+        power,
+        k1,
+        k2,
+        q_m,
+        q_l,
+        q_r,
+        q_o,
+        q_c,
+        s_sig1,
+        s_sig2,
+        s_sig3,
+        x2,
+        w,
+      }
+    = inputs
   let generator = scalar.from_int(w)
 
   PreparedPlonkPreInputs {
@@ -129,14 +131,13 @@ pub fn plonk_prepare_compressed_proof(
   let t_low = hashed_compressed(proof.t_low)
   let t_mid = hashed_compressed(proof.t_mid)
   let t_high = hashed_compressed(proof.t_high)
-  let (_, _, _, zeta) =
-    challenges_to_zeta(
-      preinputs.transcript_key,
-      pub_inputs,
-      [commitment_a, commitment_b, commitment_c],
-      commitment_z,
-      [t_low, t_mid, t_high],
-    )
+  let (_, _, _, zeta) = challenges_to_zeta(
+    preinputs.transcript_key,
+    pub_inputs,
+    [commitment_a, commitment_b, commitment_c],
+    commitment_z,
+    [t_low, t_mid, t_high],
+  )
 
   PreparedPlonkProof {
     commitment_a,

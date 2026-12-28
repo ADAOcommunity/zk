@@ -76,22 +76,24 @@ pub fn domain_generators(
 pub fn plonk_prepare_preinputs(inputs: PlonkPreInputs) -> PreparedPlonkPreInputs {
   // Destructured once: in a validator `inputs` is usually a constant, and
   // each `inputs.field` would copy the whole key into the script.
-  let PlonkPreInputs {
-    n_public,
-    power,
-    k1,
-    k2,
-    q_m,
-    q_l,
-    q_r,
-    q_o,
-    q_c,
-    s_sig1,
-    s_sig2,
-    s_sig3,
-    x2,
-    w,
-  } = inputs
+  let  
+      PlonkPreInputs {
+        n_public,
+        power,
+        k1,
+        k2,
+        q_m,
+        q_l,
+        q_r,
+        q_o,
+        q_c,
+        s_sig1,
+        s_sig2,
+        s_sig3,
+        x2,
+        w,
+      }
+    = inputs
   let generator = scalar.from_int(w)
 
   PreparedPlonkPreInputs {

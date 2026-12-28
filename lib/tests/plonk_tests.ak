@@ -145,12 +145,11 @@ test test_plonk_prepare_preinputs() {
 }
 
 test test_plonk_prepare_proof() {
-  expect _prepared =
-    plonk_prepare_proof(
-      plonk_prepare_preinputs(test_plonk_vkey),
-      test_plonk_pub_inputs,
-      test_plonk_proof,
-    )
+  expect _prepared = plonk_prepare_proof(
+    plonk_prepare_preinputs(test_plonk_vkey),
+    test_plonk_pub_inputs,
+    test_plonk_proof,
+  )
   True
 }
 
@@ -188,8 +187,10 @@ test test_hashed_point_matches_its_encoding() {
 // check can reject it.
 test test_hashed_point_rejects_wrong_y() fail {
   expect G1Point { x, y } = test_plonk_proof.commitment_a
-  let wrong_y =
-    bytearray.from_int_big_endian(bytearray.to_int_big_endian(y) + 1, 48)
+  let wrong_y = bytearray.from_int_big_endian(
+    bytearray.to_int_big_endian(y) + 1,
+    48,
+  )
   hashed_bytes(hashed_affine(G1Point { x, y: wrong_y })) != #""
 }
 
@@ -213,26 +214,24 @@ test test_transcript_key_bytes() {
 test test_challenges_match_snarkjs() {
   let key = plonk_prepare_preinputs(test_plonk_vkey)
   let proof = plonk_prepare_proof(key, test_plonk_pub_inputs, test_plonk_proof)
-  let (beta, gamma, alpha, zeta) =
-    challenges_to_zeta(
-      key.transcript_key,
-      test_plonk_pub_inputs,
-      [proof.commitment_a, proof.commitment_b, proof.commitment_c],
-      proof.commitment_z,
-      [proof.t_low, proof.t_mid, proof.t_high],
-    )
-  let v =
-    challenge_v(
-      zeta,
-      [
-        proof.a_eval,
-        proof.b_eval,
-        proof.c_eval,
-        proof.s_sig1_p,
-        proof.s_sig2_p,
-        proof.z_omega,
-      ],
-    )
+  let (beta, gamma, alpha, zeta) = challenges_to_zeta(
+    key.transcript_key,
+    test_plonk_pub_inputs,
+    [proof.commitment_a, proof.commitment_b, proof.commitment_c],
+    proof.commitment_z,
+    [proof.t_low, proof.t_mid, proof.t_high],
+  )
+  let v = challenge_v(
+    zeta,
+    [
+      proof.a_eval,
+      proof.b_eval,
+      proof.c_eval,
+      proof.s_sig1_p,
+      proof.s_sig2_p,
+      proof.z_omega,
+    ],
+  )
   let u = challenge_u(proof.w_omega, proof.w_omega_zeta)
   and {
     scalar.to_int(beta) == 0x1c98795afba173ef77ddb6df907d8d0f386a1a1229a61247781f023ba819e28e,
@@ -276,12 +275,11 @@ test test_generator_list_creation() {
 
 test test_plonk_verification_snarkjs_proof() {
   let prepared_preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared_proof =
-    plonk_prepare_proof(
-      prepared_preinputs,
-      test_plonk_pub_inputs,
-      test_plonk_proof,
-    )
+  let prepared_proof = plonk_prepare_proof(
+    prepared_preinputs,
+    test_plonk_pub_inputs,
+    test_plonk_proof,
+  )
   verify_plonk(
     preinputs: prepared_preinputs,
     pub_inputs: test_plonk_pub_inputs,
@@ -292,15 +290,16 @@ test test_plonk_verification_snarkjs_proof() {
 // Sanity check for the test above: a proof tampered with (wrong a_eval)
 // must be rejected, so we know verify_plonk isn't vacuously returning True.
 test test_plonk_verification_rejects_tampered_proof() fail {
-  let tampered_proof =
-    PlonkProof { ..test_plonk_proof, a_eval: test_plonk_proof.a_eval + 1 }
+  let tampered_proof = PlonkProof {
+    ..test_plonk_proof,
+    a_eval: test_plonk_proof.a_eval + 1,
+  }
   let prepared_preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared_proof =
-    plonk_prepare_proof(
-      prepared_preinputs,
-      test_plonk_pub_inputs,
-      tampered_proof,
-    )
+  let prepared_proof = plonk_prepare_proof(
+    prepared_preinputs,
+    test_plonk_pub_inputs,
+    tampered_proof,
+  )
   verify_plonk(
     preinputs: prepared_preinputs,
     pub_inputs: test_plonk_pub_inputs,
@@ -312,8 +311,11 @@ test test_plonk_verification_rejects_tampered_proof() fail {
 test test_plonk_verification_rejects_wrong_pub_inputs() fail {
   let wrong_pub_inputs = [64, 7]
   let prepared_preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared_proof =
-    plonk_prepare_proof(prepared_preinputs, wrong_pub_inputs, test_plonk_proof)
+  let prepared_proof = plonk_prepare_proof(
+    prepared_preinputs,
+    wrong_pub_inputs,
+    test_plonk_proof,
+  )
   verify_plonk(
     preinputs: prepared_preinputs,
     pub_inputs: wrong_pub_inputs,

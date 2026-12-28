@@ -59,12 +59,11 @@ fn nonzero_multiple_of_r() -> Fuzzer<Int> {
 test prop_plonk_rejects_changed_input(
   (index, delta) via fuzz.tuple(fuzz.int_between(0, 1), nonzero_scalar()),
 ) {
-  let inputs =
-    update_at(
-      test_plonk_pub_inputs,
-      index,
-      fn(x) { ( x + delta ) % field_prime },
-    )
+  let inputs = update_at(
+    test_plonk_pub_inputs,
+    index,
+    fn(x) { ( x + delta ) % field_prime },
+  )
   !plonk_verifies(test_plonk_proof, inputs)
 }
 
@@ -89,12 +88,11 @@ test prop_plonk_rejects_input_out_of_field(
     fuzz.bool(),
   ),
 ) {
-  let shift =
-    if below {
-      -k * field_prime
-    } else {
-      k * field_prime
-    }
+  let shift = if below {
+    -k * field_prime
+  } else {
+    k * field_prime
+  }
   let inputs = update_at(test_plonk_pub_inputs, index, fn(x) { x + shift })
   !plonk_verifies(test_plonk_proof, inputs)
 }
@@ -124,16 +122,18 @@ test plonk_rejects_missing_input() {
 /// the count check reads `n_public`, so this fails if that check is removed.
 test plonk_rejects_n_public_mismatch() {
   let preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared =
-    plonk_prepare_proof(preinputs, test_plonk_pub_inputs, test_plonk_proof)
-  let verifies_with =
-    fn(n) {
-      verify_plonk(
-        preinputs: PreparedPlonkPreInputs { ..preinputs, n_public: n },
-        pub_inputs: test_plonk_pub_inputs,
-        proof: prepared,
-      )
-    }
+  let prepared = plonk_prepare_proof(
+    preinputs,
+    test_plonk_pub_inputs,
+    test_plonk_proof,
+  )
+  let verifies_with = fn(n) {
+    verify_plonk(
+      preinputs: PreparedPlonkPreInputs { ..preinputs, n_public: n },
+      pub_inputs: test_plonk_pub_inputs,
+      proof: prepared,
+    )
+  }
   and {
     verifies_with(test_plonk_vkey.n_public),
     !verifies_with(1),
@@ -148,14 +148,16 @@ test prop_plonk_rejects_wrong_inverse_count(
   (append, extra) via fuzz.tuple(fuzz.bool(), nonzero_scalar()),
 ) {
   let preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared =
-    plonk_prepare_proof(preinputs, test_plonk_pub_inputs, test_plonk_proof)
-  let inverses =
-    if append {
-      list.concat(prepared.lagrange_inverses, [scalar.from_int(extra)])
-    } else {
-      list.drop(prepared.lagrange_inverses, 1)
-    }
+  let prepared = plonk_prepare_proof(
+    preinputs,
+    test_plonk_pub_inputs,
+    test_plonk_proof,
+  )
+  let inverses = if append {
+    list.concat(prepared.lagrange_inverses, [scalar.from_int(extra)])
+  } else {
+    list.drop(prepared.lagrange_inverses, 1)
+  }
   !verify_plonk(
     preinputs: preinputs,
     pub_inputs: test_plonk_pub_inputs,
@@ -168,8 +170,11 @@ test prop_plonk_rejects_wrong_inverse_count(
 /// term.
 test plonk_rejects_empty_inverse_list() {
   let preinputs = plonk_prepare_preinputs(test_plonk_vkey)
-  let prepared =
-    plonk_prepare_proof(preinputs, test_plonk_pub_inputs, test_plonk_proof)
+  let prepared = plonk_prepare_proof(
+    preinputs,
+    test_plonk_pub_inputs,
+    test_plonk_proof,
+  )
   !verify_plonk(
     preinputs: preinputs,
     pub_inputs: test_plonk_pub_inputs,
@@ -180,14 +185,11 @@ test plonk_rejects_empty_inverse_list() {
 /// ADAOcommunity/zk#19: one generator per public input, and never fewer than
 /// one, since the permutation check always uses the first Lagrange term.
 test plonk_generators_match_n_public() {
-  let count =
-    fn(n) {
-      list.length(
-        plonk_prepare_preinputs(
-          PlonkPreInputs { ..test_plonk_vkey, n_public: n },
-        ).generators,
-      )
-    }
+  let count = fn(n) {
+    list.length(
+      plonk_prepare_preinputs(PlonkPreInputs { ..test_plonk_vkey, n_public: n }).generators,
+    )
+  }
   and {
     count(test_plonk_vkey.n_public) == test_plonk_vkey.n_public,
     count(0) == 1,
@@ -226,10 +228,9 @@ test plonk_rejects_negative_evaluation() fail {
 
 /// ADAOcommunity/zk#28: the range check accepts both ends of `[0, r)`.
 test plonk_accepts_evaluation_field_boundary() {
-  let prepared =
-    prepare(
-      PlonkProof { ..test_plonk_proof, a_eval: 0, z_omega: field_prime - 1 },
-    )
+  let prepared = prepare(
+    PlonkProof { ..test_plonk_proof, a_eval: 0, z_omega: field_prime - 1 },
+  )
   and {
     prepared.a_eval == scalar.from_int(0),
     prepared.z_omega == scalar.from_int(field_prime - 1),

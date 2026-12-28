@@ -76,8 +76,7 @@ test test_y_ordering_bit() {
   let first_byte = bytearray.to_int_big_endian(bytearray.take(compressed, 1))
   let y_bit_set = first_byte % 64 >= 32
   let y_int = bytearray.to_int_big_endian(y)
-  let expected_y_larger =
-    y_int > 2001204777610833696708894912867952078278441409969503942666029068062015825245418932221343814564507832018947136279893
+  let expected_y_larger = y_int > 2001204777610833696708894912867952078278441409969503942666029068062015825245418932221343814564507832018947136279893
   y_bit_set == expected_y_larger
 }
 
@@ -176,8 +175,7 @@ test test_g2_infinity_compression() {
 
 test test_known_infinity_format() {
   // Standard BLS12-381 infinity: 0xc0 followed by 47 zero bytes (48 bytes total = 96 hex chars)
-  let known_infinity =
-    #"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  let known_infinity = #"c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
   expect _decompressed = g1.decompress(known_infinity)
   let our_infinity = g1_affine_compress(test_plonk_vkey.q_c)
   known_infinity == our_infinity

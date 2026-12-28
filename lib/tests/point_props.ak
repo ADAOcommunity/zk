@@ -39,14 +39,12 @@ fn affine_of(k: Int) -> (G1Affine, G1Affine, ByteArray) {
   let x = bytearray.to_int_big_endian(x_bytes)
   let root = mod_pow(( x * x * x + 4 ) % p, ( p + 1 ) / 4, p)
   let sort_bit_set = first / 32 % 2 == 1
-  let (y, other) =
-    if root > bls12_381_half_prime == sort_bit_set {
-      (root, p - root)
-    } else {
-      (p - root, root)
-    }
-  let to48 =
-    fn(n) { bytearray.from_int_big_endian(n, 48) }
+  let (y, other) = if root > bls12_381_half_prime == sort_bit_set {
+    (root, p - root)
+  } else {
+    (p - root, root)
+  }
+  let to48 = fn(n) { bytearray.from_int_big_endian(n, 48) }
   (
     G1Point { x: x_bytes, y: to48(y) },
     G1Point { x: x_bytes, y: to48(other) },
@@ -88,12 +86,11 @@ test prop_g1_affine_rejects_wrong_y(
   expect (G1Point { x, y }, _, _) = affine_of(k)
   let y_int = bytearray.to_int_big_endian(y)
   // A different y on the same side of the half-way point.
-  let fake =
-    if y_int > bls12_381_half_prime {
-      bls12_381_half_prime + r
-    } else {
-      r - 1
-    }
+  let fake = if y_int > bls12_381_half_prime {
+    bls12_381_half_prime + r
+  } else {
+    r - 1
+  }
   fake == y_int || !g1_affine_valid(
     G1Point { x, y: bytearray.from_int_big_endian(fake, 48) },
   )
@@ -108,8 +105,7 @@ test prop_g1_affine_rejects_noncanonical_coordinates(k via nonzero_scalar()) {
   let p = bls12_381_base_prime
   let x_int = bytearray.to_int_big_endian(x)
   let y_int = bytearray.to_int_big_endian(y)
-  let to48 =
-    fn(n) { bytearray.from_int_big_endian(n, 48) }
+  let to48 = fn(n) { bytearray.from_int_big_endian(n, 48) }
   and {
     !g1_affine_valid(G1Point { x: to48(x_int + p), y }),
     !g1_affine_valid(G1Point { x, y: to48(y_int + p) }),
@@ -130,12 +126,11 @@ test prop_g1_affine_rejects_noncanonical_coordinates(k via nonzero_scalar()) {
 test g1_affine_compress_fails_on_wrong_y() fail {
   expect (G1Point { x, y }, _, _) = affine_of(42)
   let y_int = bytearray.to_int_big_endian(y)
-  let fake =
-    if y_int > bls12_381_half_prime {
-      y_int - 1
-    } else {
-      y_int + 1
-    }
+  let fake = if y_int > bls12_381_half_prime {
+    y_int - 1
+  } else {
+    y_int + 1
+  }
   bytearray.length(
     g1_affine_compress(
       G1Point { x, y: bytearray.from_int_big_endian(fake, 48) },

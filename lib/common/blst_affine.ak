@@ -46,14 +46,13 @@ pub fn g1_affine_compress(point: G1Affine) -> ByteArray {
       // The sort bit (0x20) indicates the "lexicographically larger" y-coordinate.
       let y_is_larger = y_int > bls12_381_half_prime
       // Set the compression bit (0x80) and y-coordinate bit if needed
-      let compressed_first_byte =
-        if y_is_larger {
-          // 0x80 | 0x20 = 0xa0: compression + sort bit
-          bytearray.or_bytes(first_x_byte, #"a0", False)
-        } else {
-          // 0x80 only: compression bit, no sort bit
-          bytearray.or_bytes(first_x_byte, #"80", False)
-        }
+      let compressed_first_byte = if y_is_larger {
+        // 0x80 | 0x20 = 0xa0: compression + sort bit
+        bytearray.or_bytes(first_x_byte, #"a0", False)
+      } else {
+        // 0x80 only: compression bit, no sort bit
+        bytearray.or_bytes(first_x_byte, #"80", False)
+      }
       bytearray.concat(compressed_first_byte, rest_x)
     }
   }
@@ -86,21 +85,19 @@ pub fn g2_affine_compress(point: G2Affine) -> ByteArray {
       // Compare c1 (imaginary) of y first. If c1 is zero, compare c0 (real).
       let y1_int = bytearray.to_int_big_endian(y1)
       let y0_int = bytearray.to_int_big_endian(y0)
-      let y_is_larger =
-        if y1_int == 0 {
-          y0_int > bls12_381_half_prime
-        } else {
-          y1_int > bls12_381_half_prime
-        }
+      let y_is_larger = if y1_int == 0 {
+        y0_int > bls12_381_half_prime
+      } else {
+        y1_int > bls12_381_half_prime
+      }
       // Set compression and y-ordering bits
-      let compressed_first_byte =
-        if y_is_larger {
-          // 0x80 | 0x20 = 0xa0: compression + sort bit
-          bytearray.or_bytes(first_x1_byte, #"a0", False)
-        } else {
-          // 0x80 only: compression bit, no sort bit
-          bytearray.or_bytes(first_x1_byte, #"80", False)
-        }
+      let compressed_first_byte = if y_is_larger {
+        // 0x80 | 0x20 = 0xa0: compression + sort bit
+        bytearray.or_bytes(first_x1_byte, #"a0", False)
+      } else {
+        // 0x80 only: compression bit, no sort bit
+        bytearray.or_bytes(first_x1_byte, #"80", False)
+      }
       // Return compressed form: [c1_with_flags | c0] (96 bytes total)
       bytearray.concat(bytearray.concat(compressed_first_byte, rest_x1), x0)
     }

@@ -35,8 +35,10 @@ fn verify_checked(
   proof: PreparedPlonkProof,
 ) -> Bool {
   // prepare negated public inputs for polynomial evaluation
-  let w_all: List<State<Scalar>> =
-    list.map(pub_inputs, fn(x) { scalar.neg(scalar.from_int(x)) })
+  let w_all: List<State<Scalar>> = list.map(
+    pub_inputs,
+    fn(x) { scalar.neg(scalar.from_int(x)) },
+  )
 
   // w (root of unity), used directly in the pairing check
   let gen_w = preinputs.generator
@@ -45,26 +47,24 @@ fn verify_checked(
   let scalar1: State<Scalar> = scalar.from_int(1)
 
   // Fiat-Shamir challenges, hashed as SnarkJS hashes them (plonk/transcript)
-  let (beta, gamma, alpha, zeta) =
-    challenges_to_zeta(
-      preinputs.transcript_key,
-      pub_inputs,
-      [proof.commitment_a, proof.commitment_b, proof.commitment_c],
-      proof.commitment_z,
-      [proof.t_low, proof.t_mid, proof.t_high],
-    )
-  let v =
-    challenge_v(
-      zeta,
-      [
-        proof.a_eval,
-        proof.b_eval,
-        proof.c_eval,
-        proof.s_sig1_p,
-        proof.s_sig2_p,
-        proof.z_omega,
-      ],
-    )
+  let (beta, gamma, alpha, zeta) = challenges_to_zeta(
+    preinputs.transcript_key,
+    pub_inputs,
+    [proof.commitment_a, proof.commitment_b, proof.commitment_c],
+    proof.commitment_z,
+    [proof.t_low, proof.t_mid, proof.t_high],
+  )
+  let v = challenge_v(
+    zeta,
+    [
+      proof.a_eval,
+      proof.b_eval,
+      proof.c_eval,
+      proof.s_sig1_p,
+      proof.s_sig2_p,
+      proof.z_omega,
+    ],
+  )
   let u = challenge_u(proof.w_omega, proof.w_omega_zeta)
 
   // compute powers of zeta for polynomial evaluation
@@ -72,19 +72,17 @@ fn verify_checked(
   let pow2_zeta_p_minus_1: State<Scalar> = scalar.sub(pow2_zeta_p, scalar1)
 
   // calculate lagrange polynomials
-  let lagrange_polys: List<State<Scalar>> =
-    list.map2(
-      preinputs.generators,
-      proof.lagrange_inverses,
-      fn(x, y) { scalar.mul(scalar.mul(x, pow2_zeta_p_minus_1), y) },
-    )
+  let lagrange_polys: List<State<Scalar>> = list.map2(
+    preinputs.generators,
+    proof.lagrange_inverses,
+    fn(x, y) { scalar.mul(scalar.mul(x, pow2_zeta_p_minus_1), y) },
+  )
   expect Some(lagrange_poly_head) = list.head(lagrange_polys)
 
   // compute public input polynomial evaluation at zeta
-  let pi_zeta: State<Scalar> =
-    scalar_sum(
-      list.map2(w_all, lagrange_polys, fn(w, lag) { scalar.mul(w, lag) }),
-    )
+  let pi_zeta: State<Scalar> = scalar_sum(
+    list.map2(w_all, lagrange_polys, fn(w, lag) { scalar.mul(w, lag) }),
+  )
 
   // compute derived scalars for verification equations
   let alpha_sq = scalar.mul(alpha, alpha)
@@ -98,140 +96,136 @@ fn verify_checked(
   let beta_s2 = scalar.mul(beta, proof.s_sig2_p)
 
   // compute linearization polynomial r(zeta)
-  let r0 =
-    scalar.sub(
-      scalar.sub(pi_zeta, scalar.mul(lagrange_poly_head, alpha_sq)),
+  let r0 = scalar.sub(
+    scalar.sub(pi_zeta, scalar.mul(lagrange_poly_head, alpha_sq)),
+    scalar.mul(
+      alpha_z_omega,
       scalar.mul(
-        alpha_z_omega,
-        scalar.mul(
-          scalar.add(a_gamma, beta_s1),
-          scalar.mul(scalar.add(b_gamma, beta_s2), c_gamma),
-        ),
+        scalar.add(a_gamma, beta_s1),
+        scalar.mul(scalar.add(b_gamma, beta_s2), c_gamma),
       ),
-    )
+    ),
+  )
 
   // batch constraint polynomial commitments
-  let constraint_commitments =
-    g1_sum(
-      [
-        g1.scale(preinputs.q_m, scalar.mul(proof.a_eval, proof.b_eval)),
-        g1.scale(preinputs.q_l, proof.a_eval),
-        g1.scale(preinputs.q_r, proof.b_eval),
-        g1.scale(preinputs.q_o, proof.c_eval),
-        preinputs.q_c,
-        g1.scale(
-          element(proof.commitment_z),
-          {
-            let product =
-              scalar.add(a_gamma, beta_zeta)
-                |> scalar.mul(
-                    scalar.add(b_gamma, scalar.mul(beta_zeta, preinputs.k1)),
-                  )
-                |> scalar.mul(
-                    scalar.add(c_gamma, scalar.mul(beta_zeta, preinputs.k2)),
-                  )
-                |> scalar.mul(alpha)
-            scalar.add(
-              scalar.add(product, scalar.mul(lagrange_poly_head, alpha_sq)),
-              u,
-            )
-          },
-        ),
-        g1.scale(
-          preinputs.s_sig3,
-          scalar.neg(
+  let constraint_commitments = g1_sum(
+    [
+      g1.scale(preinputs.q_m, scalar.mul(proof.a_eval, proof.b_eval)),
+      g1.scale(preinputs.q_l, proof.a_eval),
+      g1.scale(preinputs.q_r, proof.b_eval),
+      g1.scale(preinputs.q_o, proof.c_eval),
+      preinputs.q_c,
+      g1.scale(
+        element(proof.commitment_z),
+        {
+          let product = scalar.add(a_gamma, beta_zeta)
+            |> scalar.mul(
+                scalar.add(b_gamma, scalar.mul(beta_zeta, preinputs.k1)),
+              )
+            |> scalar.mul(
+                scalar.add(c_gamma, scalar.mul(beta_zeta, preinputs.k2)),
+              )
+            |> scalar.mul(alpha)
+          scalar.add(
+            scalar.add(product, scalar.mul(lagrange_poly_head, alpha_sq)),
+            u,
+          )
+        },
+      ),
+      g1.scale(
+        preinputs.s_sig3,
+        scalar.neg(
+          scalar.mul(
             scalar.mul(
-              scalar.mul(
-                scalar.add(a_gamma, beta_s1),
-                scalar.add(b_gamma, beta_s2),
-              ),
-              scalar.mul(alpha_z_omega, beta),
+              scalar.add(a_gamma, beta_s1),
+              scalar.add(b_gamma, beta_s2),
             ),
+            scalar.mul(alpha_z_omega, beta),
           ),
         ),
-        g1.scale(
+      ),
+      g1.scale(
+        g1.add(
+          element(proof.t_low),
           g1.add(
-            element(proof.t_low),
-            g1.add(
-              g1.scale(element(proof.t_mid), pow2_zeta_p),
-              g1.scale(element(proof.t_high), scale2(pow2_zeta_p, 1)),
-            ),
+            g1.scale(element(proof.t_mid), pow2_zeta_p),
+            g1.scale(element(proof.t_high), scale2(pow2_zeta_p, 1)),
           ),
-          scalar.neg(pow2_zeta_p_minus_1),
         ),
-      ],
-    )
+        scalar.neg(pow2_zeta_p_minus_1),
+      ),
+    ],
+  )
 
   // combine batched polynomial commitments
-  let batched_polynomial_commitments =
-    g1.add(
-      constraint_commitments,
-      {
-        let sigma_witness_commits =
-          g1.add(preinputs.s_sig1, g1.scale(preinputs.s_sig2, v))
-            |> g1.scale(v)
-            |> g1.add(element(proof.commitment_c), _)
-            |> g1.scale(v)
-            |> g1.add(element(proof.commitment_b), _)
-            |> g1.scale(v)
-            |> g1.add(element(proof.commitment_a), _)
-        g1.scale(sigma_witness_commits, v)
-      },
-    )
+  let batched_polynomial_commitments = g1.add(
+    constraint_commitments,
+    {
+      let sigma_witness_commits = g1.add(
+        preinputs.s_sig1,
+        g1.scale(preinputs.s_sig2, v),
+      )
+        |> g1.scale(v)
+        |> g1.add(element(proof.commitment_c), _)
+        |> g1.scale(v)
+        |> g1.add(element(proof.commitment_b), _)
+        |> g1.scale(v)
+        |> g1.add(element(proof.commitment_a), _)
+      g1.scale(sigma_witness_commits, v)
+    },
+  )
 
   // batch evaluations
-  let group_encoded_batch_eval =
-    g1.scale(
-      g1.generator,
-      {
-        let sigma_witness_evals =
-          scalar.add(proof.s_sig1_p, scalar.mul(v, proof.s_sig2_p))
-            |> scalar.mul(v, _)
-            |> scalar.add(proof.c_eval, _)
-            |> scalar.mul(v, _)
-            |> scalar.add(proof.b_eval, _)
-            |> scalar.mul(v, _)
-            |> scalar.add(proof.a_eval, _)
-        scalar.add(
-          scalar.add(scalar.neg(r0), scalar.mul(v, sigma_witness_evals)),
-          scalar.mul(u, proof.z_omega),
-        )
-      },
-    )
+  let group_encoded_batch_eval = g1.scale(
+    g1.generator,
+    {
+      let sigma_witness_evals = scalar.add(
+        proof.s_sig1_p,
+        scalar.mul(v, proof.s_sig2_p),
+      )
+        |> scalar.mul(v, _)
+        |> scalar.add(proof.c_eval, _)
+        |> scalar.mul(v, _)
+        |> scalar.add(proof.b_eval, _)
+        |> scalar.mul(v, _)
+        |> scalar.add(proof.a_eval, _)
+      scalar.add(
+        scalar.add(scalar.neg(r0), scalar.mul(v, sigma_witness_evals)),
+        scalar.mul(u, proof.z_omega),
+      )
+    },
+  )
 
   // verify polynomial evaluations
-  let miller_loop_1 =
-    miller_loop(
-      g1.add(element(proof.w_omega), g1.scale(element(proof.w_omega_zeta), u)),
-      preinputs.x2,
-    )
+  let miller_loop_1 = miller_loop(
+    g1.add(element(proof.w_omega), g1.scale(element(proof.w_omega_zeta), u)),
+    preinputs.x2,
+  )
 
   // verify constraint satisfaction
-  let miller_loop_2 =
-    miller_loop(
+  let miller_loop_2 = miller_loop(
+    g1.add(
       g1.add(
-        g1.add(
-          g1.scale(element(proof.w_omega), zeta),
-          g1.scale(
-            element(proof.w_omega_zeta),
-            scalar.mul(u, scalar.mul(zeta, gen_w)),
-          ),
+        g1.scale(element(proof.w_omega), zeta),
+        g1.scale(
+          element(proof.w_omega_zeta),
+          scalar.mul(u, scalar.mul(zeta, gen_w)),
         ),
-        g1.sub(batched_polynomial_commitments, group_encoded_batch_eval),
       ),
-      g2.generator,
-    )
+      g1.sub(batched_polynomial_commitments, group_encoded_batch_eval),
+    ),
+    g2.generator,
+  )
 
   let final_verification = final_exponentiation(miller_loop_1, miller_loop_2)
 
   // verify lagrange polynomial inverses
-  let lagrange_check =
-    inverses_ok(
-      proof.lagrange_inverses,
-      preinputs.generators,
-      scalar.from_int(preinputs.n),
-      zeta,
-    )
+  let lagrange_check = inverses_ok(
+    proof.lagrange_inverses,
+    preinputs.generators,
+    scalar.from_int(preinputs.n),
+    zeta,
+  )
   final_verification && lagrange_check
 }
 
