@@ -41,7 +41,7 @@ ProofBlinding               { alpha, rho, tau1, tau2, s_l, s_r }
 
 `BulletproofVerificationKey` is opaque, so `setup` is the only way to make one: a key can't be decoded from a redeemer, datum or other `Data`, or built from chosen points ([#17](https://github.com/ADAOcommunity/zk/issues/17)). That matters because `verify` trusts every generator in the key. A prover who chose them, with `h = k·g` say, could open a commitment to any value. Hashing the key into the transcript wouldn't stop that, since such a prover knows the relations before any challenge is drawn.
 
-`BulletproofProof` can't be decoded from `Data` either, because its scalars are `State<Scalar>`, which is opaque in stdlib 3.0.0. `CompressedBulletproofProof` has the same fields as plain data: each point is a 48-byte compressed G1 encoding and each scalar an `Int`. A validator takes its proof in that form from a redeemer or datum and decodes it with `uncompress_proof`.
+`BulletproofProof` can't be decoded from `Data` either, because its scalars are `State<Scalar>`, which is opaque in stdlib v4.0.0. `CompressedBulletproofProof` has the same fields as plain data: each point is a 48-byte compressed G1 encoding and each scalar an `Int`. A validator takes its proof in that form from a redeemer or datum and decodes it with `uncompress_proof`.
 
 **Entry points**
 
@@ -80,12 +80,12 @@ validator range_check {
 }
 ```
 
-Measured at `n = 8` with Aiken v1.1.21: its script size, and the cost of one call to its spend handler in a test, with a constant datum and redeemer decoded from `Data` first, as the ledger passes them:
+Measured at `n = 8` with Aiken v1.1.24: its script size, and the cost of one call to its spend handler in a test, with a constant datum and redeemer decoded from `Data` first, as the ledger passes them:
 
 | Key | Script size | Check cost |
 |---|---|---|
-| `bullet.setup(8)` called in the validator | 2,888 bytes | 3.40M memory, 8.09B CPU |
-| `const vk = bullet.setup(8)` | 22,647 bytes | 3.23M memory, 6.11B CPU |
+| `bullet.setup(8)` called in the validator | 2,879 bytes | 3.28M memory, 8.08B CPU |
+| `const vk = bullet.setup(8)` | 22,647 bytes | 3.12M memory, 6.09B CPU |
 
 Aiken evaluates a constant at compile time, which saves the 2B CPU that `setup` costs, but embeds the key in the script: at `n = 8` that is over the 16,384-byte transaction limit, and at `n = 2` it is still 11,190 bytes. Calling `setup` in the validator is the option that fits. The validator was built to measure it and is not part of the package.
 
@@ -158,9 +158,9 @@ Because this module owns both prover and verifier, every test constructs a real 
 
 Each of `uncompress_proof`'s two range checks (`x < 0` and `x >= r`) was removed in turn to confirm that a unit test and the scalar property fail without it. The point tests were checked the same way by putting a valid point in place of the bad one; the point check itself is the `g1.decompress` builtin, which can't be removed.
 
-At `n = 8`, `verify` measures 3.00M memory units and 5.83B CPU units with a constant key, proof and commitment, or 3.16M and 7.81B when the validator calls `setup(8)` itself. Decoding `V` and the proof from a datum and redeemer adds about 0.23M memory and 0.28B CPU (§4, "Holding the key"). All of these are against Cardano's per-transaction limits of 14M memory and 10B CPU. A unit test that also derives the key and builds the proof, such as `range_proof_valid`, measures about 4.96M and 14.1B. This has not yet been benchmarked at larger `n`; see §8.
+At `n = 8`, `verify` measures 2.98M memory units and 5.83B CPU units with a constant key, proof and commitment, or 3.14M and 7.81B when the validator calls `setup(8)` itself. Decoding `V` and the proof from a datum and redeemer adds about 0.14M memory and 0.26B CPU (§4, "Holding the key"). All of these are against Cardano's per-transaction limits of 14M memory and 10B CPU. A unit test that also derives the key and builds the proof, such as `range_proof_valid`, measures about 4.94M and 14.1B. This has not yet been benchmarked at larger `n`; see §8.
 
-**Implementation note.** During development, an anonymous lambda with a multi-statement body (`fn(b) { expect Some(s) = scalar.new(b); s }`) passed directly to `list.map` was found to crash the Aiken v1.1.21 compiler silently, with no diagnostic output. The identical logic as a named top-level function compiles and runs correctly. Every inline lambda in this module is single-expression; the one case that needed a multi-statement body was extracted into a named helper (`scalar_from_bit`) instead. This is recorded here as a toolchain finding relevant to future work on this and other modules in the package, not a defect in the protocol implementation itself.
+**Fixed generators.** `setup`'s `h` and `u` are module constants rather than local values. Aiken v1.1.24's `aiken build` crashes on a validator that hashes constants to a point inside a function, while `aiken check` passes; as constants they are computed at compile time and build. The generators themselves are the same bytes either way. The compiler fix is [merged](https://github.com/aiken-lang/aiken/pull/1476) but not released.
 
 ## 8. Known limitations and roadmap
 

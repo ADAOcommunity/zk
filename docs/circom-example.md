@@ -7,7 +7,7 @@ You need:
 - [circom](https://docs.circom.io/getting-started/installation/) 2.2.3
 - Node.js, and SnarkJS 0.8.0: `npm install -g snarkjs@0.8.0`
 - Python 3, for the converter (no packages; use `python3` below if that's its name on your system)
-- Aiken v1.1.21
+- Aiken v1.1.24
 
 Other versions may work, but these are the ones the commands were run with. They are for a Unix shell (Git Bash on Windows). Run them in order, in an empty folder, starting with a copy of this repo for its converter:
 
@@ -83,13 +83,12 @@ SnarkJS writes points as decimal coordinates, and the library takes them as comp
 ```sh
 aiken new example/multiplier-check
 cd multiplier-check
-aiken packages upgrade aiken-lang/stdlib --version 3.0.0
 aiken packages add adaocommunity/zk --version main
 python ../zk/scripts/groth16_snarkjs_to_aiken.py --vk ../verification_key.json \
   --proof ../proof.json --public ../public.json
 ```
 
-The third command is there because `aiken new` picks stdlib 4.0.0, which Aiken v1.1.21 can't compile. `main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
+`main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
 
 In the project, make a file called `lib/multiplier.ak` with the contents below, and paste the three constants the converter printed where the comment is:
 
