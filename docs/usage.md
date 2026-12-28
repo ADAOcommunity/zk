@@ -1,6 +1,6 @@
 # Using the library
 
-How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../README.md#getting-started) has the short version.
+How to add the verifiers to an Aiken project, call each one from a validator, and what to check when something fails. The [README](../README.md#getting-started) has the short version, and [`circom-example.md`](./circom-example.md) goes from writing a circuit to verifying its proof, command by command.
 
 - [Install](#install)
 - [Verification keys](#verification-keys)
@@ -36,7 +36,7 @@ source = "github"
 ```
 
 - `version` takes a commit, a tag or a branch. Pin a commit, or a release tag once there is one: `main` moves, and any change to the library changes your validator's script and its hash.
-- The library is built against `aiken-lang/stdlib` 3.0.0, so use stdlib 3.x.
+- Use `aiken-lang/stdlib` 3.x; the library is built against 3.0.0. Aiken v1.1.21 can't compile stdlib 4, which uses syntax added in v1.1.24: `aiken check` stops with a parser error in `cardano/value.ak`, with or without this library. `aiken new` puts 4.0.0 in a new project, so change it with `aiken packages upgrade aiken-lang/stdlib --version 3.0.0`. [#42](https://github.com/ADAOcommunity/zk/issues/42) tracks moving to v1.1.24 and stdlib 4.
 - Import modules by their path, as the examples below do: `groth/groth`, `plonk/verifier`, `bullet/bullet` and so on. The paths aren't namespaced, so a folder of your own named `groth/`, `plonk/`, `bullet/`, `common/` or `tests/` can clash with them.
 
 ## Verification keys
@@ -88,8 +88,23 @@ validator groth_gate {
 With the full key from the tests, this validator compiles to 3,420 bytes. A real one would also check what the public inputs mean for the transaction, for example that an input equals a value in the datum.
 
 - `alpha` is a 48-byte G1 point; `beta`, `gamma` and `delta` are 96-byte G2 points; `vkIC` holds one 48-byte G1 point per public input plus one, `IC_0` first. In the proof, `a` and `c` are G1 and `b` is G2.
-- Points use the ZCash compressed encoding. SnarkJS writes decimal coordinates, so they need converting; [`test-fixtures.md`](./test-fixtures.md#groth16) gives the encoding and the field names to map.
+- Points use the ZCash compressed encoding, and SnarkJS writes decimal coordinates. `python scripts/groth16_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file; add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. [`circom-example.md`](./circom-example.md) uses it from start to finish, and [`test-fixtures.md`](./test-fixtures.md#this-repos-fixture) gives the encoding and the field names, for writing your own.
 - Public inputs go in SnarkJS's `public.json` order: the circuit's outputs, then its public inputs. There must be exactly one per `vkIC` entry after the first, each in `[0, r)`, where `r` is the order of the scalar field, or `verify_compressed` returns `False`.
+
+### Making the redeemer
+
+Aiken can print the redeemer for a proof, whatever type your validator takes. Put the proof and inputs that the script prints in the validator's file, add `use aiken/cbor` to its imports, and add this test:
+
+```aiken
+test print_groth_redeemer() {
+  trace cbor.serialise(
+    GrothRedeemer { public_inputs: groth16_pub_inputs, proof: groth16_proof },
+  )
+  True
+}
+```
+
+`aiken check` then prints the redeemer's CBOR in hex, as the test's trace. Use it for a one-off transaction, or to check the encoder in your off-chain code, which an app that makes a proof for each transaction needs. As `Data`, a `CompressedProof` is constructor 0 with `a`, `b` and `c` as byte strings: the same bytes the script prints. `b` is 96 bytes, and CBOR for `Data` has to split a byte string longer than 64 bytes into chunks, so an encoder you write yourself has to do that.
 
 ## PLONK
 
@@ -150,7 +165,18 @@ With the key from the tests, this compiles to 6,591 bytes.
 
 - `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. It prints only the constants, so add the `common/blst_affine`, `plonk/preinputs` and `plonk/proofs` imports they use, as above, and run `aiken fmt`. `--help` lists the options, including the constants' names. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
 - Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,604 bytes, over the 16,384-byte transaction limit.
-- The script doesn't make redeemers, so your off-chain code has to encode the proof it submits. As `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
+- To make a redeemer, print it from Aiken as for [Groth16](#making-the-redeemer), with the proof and inputs that the PLONK script prints:
+
+  ```aiken
+  test print_plonk_redeemer() {
+    trace cbor.serialise(
+      PlonkRedeemer { public_inputs: plonk_pub_inputs, proof: plonk_proof },
+    )
+    True
+  }
+  ```
+
+  For an encoder of your own: as `Data`, a `PlonkProof` is constructor 0 with its fifteen fields in order. Each point is constructor 1 with `x` and `y` as byte strings, or constructor 0 with no fields for the point at infinity, and each evaluation is an integer in `[0, r)`.
 
 ### Compressed points
 
@@ -163,7 +189,7 @@ let proof =
 verify_plonk(vk, redeemer.public_inputs, proof)
 ```
 
-- `CompressedPlonkPreInputs` and `CompressedPlonkProof` have the same fields as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` in the encoding [`test-fixtures.md`](./test-fixtures.md#groth16) describes: 48 bytes for G1 and 96 for `x2`.
+- `CompressedPlonkPreInputs` and `CompressedPlonkProof` have the same fields as `PlonkPreInputs` and `PlonkProof`, with each point as a `ByteArray` in the encoding [`test-fixtures.md`](./test-fixtures.md#this-repos-fixture) describes: 48 bytes for G1 and 96 for `x2`.
 - `python scripts/plonk_snarkjs_to_aiken.py --compressed` prints these types from SnarkJS-format files.
 - **Compressing a SnarkJS proof doesn't make it verify this way.** Its challenges came from each point's `y`, which compression drops. Use the affine types for SnarkJS.
 - Prepare the key and the proof with the same module. Mixing the two rejects every honest proof.
@@ -269,7 +295,7 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **The script is too large.** A key held as a prepared constant makes the script grow past the 16,384-byte limit: keep the PLONK key as a `PlonkPreInputs` and call `plonk_prepare_preinputs` in the validator, and call `setup` in the validator for Bulletproofs ([PLONK](#plonk), [Bulletproofs](#bulletproofs)).
 
-**A point fails to decompress.** It isn't in the ZCash compressed encoding. Usual causes: SnarkJS's decimal coordinates passed straight in, an uncompressed point, a missing flag bit, or a G2 point with `c0` before `c1`. [`test-fixtures.md`](./test-fixtures.md#groth16) gives the encoding.
+**A point fails to decompress.** It isn't in the ZCash compressed encoding. Usual causes: SnarkJS's decimal coordinates passed straight in, an uncompressed point, a missing flag bit, or a G2 point with `c0` before `c1`. `scripts/groth16_snarkjs_to_aiken.py` converts SnarkJS's files, and [`test-fixtures.md`](./test-fixtures.md#this-repos-fixture) gives the encoding.
 
 **A Groth16 proof that SnarkJS accepts returns `False`.** Check the public inputs: SnarkJS's order (outputs first), one per `vkIC` entry after the first, and each already reduced below `r`. Then check that the key is the one that made the proof.
 
