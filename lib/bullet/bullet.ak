@@ -70,6 +70,17 @@ pub type ProofBlinding {
   s_r: List<State<Scalar>>,
 }
 
+// `setup`'s two fixed generators. They are module constants because Aiken
+// v1.1.24's `aiken build` crashes on a validator that hashes constants to a
+// point inside a function ("BLS12-381 G1 points are not supported for flat
+// encoding"), while `aiken check` passes. The fix is merged but not released:
+// https://github.com/aiken-lang/aiken/pull/1476
+const h_generator: G1Element =
+  g1.hash_to_group("h", bytearray.concat(protocol_id, "/base"))
+
+const u_generator: G1Element =
+  g1.hash_to_group("u", bytearray.concat(protocol_id, "/base"))
+
 /// Derive a deterministic, nothing-up-my-sleeve set of generators for an
 /// n-bit range proof. A validator must fix `n` itself, not read it from the
 /// transaction, or the prover chooses the range. Calling `setup` in the
@@ -81,8 +92,6 @@ pub fn setup(n: Int) -> BulletproofVerificationKey {
     fail @"n must be between 1 and max_n"
   } else {
     let g = g1.generator
-    let h = g1.hash_to_group("h", bytearray.concat(protocol_id, "/base"))
-    let u = g1.hash_to_group("u", bytearray.concat(protocol_id, "/base"))
     let indices = list.range(0, n - 1)
     let g_vec = list.map(
       indices,
@@ -104,7 +113,16 @@ pub fn setup(n: Int) -> BulletproofVerificationKey {
     )
     let g_sum = list.foldl(g_vec, g1.zero, g1.add)
     let h_sum = list.foldl(h_vec, g1.zero, g1.add)
-    BulletproofVerificationKey { g, h, u, g_vec, h_vec, g_sum, h_sum, n }
+    BulletproofVerificationKey {
+      g,
+      h: h_generator,
+      u: u_generator,
+      g_vec,
+      h_vec,
+      g_sum,
+      h_sum,
+      n,
+    }
   }
 }
 
