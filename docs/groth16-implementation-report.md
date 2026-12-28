@@ -3,7 +3,7 @@
 - **Module:** `lib/groth/groth.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
-  - `aiken check` 6/6 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check (part of 109/109 across the package)
+  - `aiken check` 6/6 in `tests/groth_tests`, 8/8 in `tests/groth_props`, plus 3/3 in `tests/inputs_tests` for the shared input check
   - `aiken fmt` clean
   - `aiken build` succeeds
 

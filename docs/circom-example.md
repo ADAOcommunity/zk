@@ -17,8 +17,9 @@ git clone https://github.com/ADAOcommunity/zk.git
 
 ## 1. Write the circuit
 
-```sh
-cat > multiplier.circom <<'END'
+Make a file called `multiplier.circom`:
+
+```circom
 pragma circom 2.0.0;
 
 // c = a * b, with a private. Public signals are [c, b]: outputs first.
@@ -30,8 +31,12 @@ template Multiplier() {
 }
 
 component main {public [b]} = Multiplier();
-END
-echo '{"a": "9", "b": "7"}' > input.json
+```
+
+Make another called `input.json`, with the inputs to prove:
+
+```json
+{"a": "9", "b": "7"}
 ```
 
 A proof for this circuit says "I know an `a` for which `a · b = c`", and shows the verifier only `b` and `c`. Outputs are always public. An input is private unless `main` lists it as public.
@@ -73,20 +78,25 @@ The second command should print `OK!`. `public.json` is `["63", "7"]`: the outpu
 
 ## 5. Convert it and verify it in Aiken
 
-SnarkJS writes points as decimal coordinates, and the library takes them as compressed bytes. [`scripts/groth16_snarkjs_to_aiken.py`](../scripts/groth16_snarkjs_to_aiken.py) prints the key, the proof and the public inputs as Aiken constants. This makes a new Aiken project that depends on the library, and puts those constants in it with two tests:
+SnarkJS writes points as decimal coordinates, and the library takes them as compressed bytes. [`scripts/groth16_snarkjs_to_aiken.py`](../scripts/groth16_snarkjs_to_aiken.py) prints the key, the proof and the public inputs as Aiken constants. Make a new Aiken project that depends on the library, and run the converter from it:
 
 ```sh
 aiken new example/multiplier-check
 cd multiplier-check
 aiken packages upgrade aiken-lang/stdlib --version 3.0.0
 aiken packages add adaocommunity/zk --version main
-mkdir -p lib
-{
-  echo 'use groth/groth.{CompressedProof, CompressedVK, verify_compressed}'
-  echo
-  python ../zk/scripts/groth16_snarkjs_to_aiken.py --vk ../verification_key.json \
-    --proof ../proof.json --public ../public.json
-  cat <<'END'
+python ../zk/scripts/groth16_snarkjs_to_aiken.py --vk ../verification_key.json \
+  --proof ../proof.json --public ../public.json
+```
+
+The third command is there because `aiken new` picks stdlib 4.0.0, which Aiken v1.1.21 can't compile. `main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
+
+In the project, make a file called `lib/multiplier.ak` with the contents below, and paste the three constants the converter printed where the comment is:
+
+```aiken
+use groth/groth.{CompressedProof, CompressedVK, verify_compressed}
+
+// Paste groth16_vkey, groth16_proof and groth16_pub_inputs here.
 
 test proof_verifies() {
   verify_compressed(groth16_vkey, groth16_proof, groth16_pub_inputs)
@@ -95,17 +105,18 @@ test proof_verifies() {
 test wrong_output_is_rejected() {
   !verify_compressed(groth16_vkey, groth16_proof, [64, 7])
 }
-END
-} > lib/multiplier.ak
+```
+
+Then format it and run the tests. Both should pass:
+
+```sh
 aiken fmt
 aiken check
 ```
 
-Both tests should pass. The third command is there because `aiken new` picks stdlib 4.0.0, which Aiken v1.1.21 can't compile. `main` is fine for trying things out, but pin a commit for anything you deploy ([Install](./usage.md#install)).
-
 ## 6. Use it in a validator
 
-Keep the key in the validator as a constant and take the proof from the redeemer, as in [`usage.md`](./usage.md#groth16), which also shows how to encode the proof as a redeemer. A valid proof only says that the prover knows an `a` for *some* `b` and `c`, so the validator has to check that the public inputs are the ones it wants: compare them with values from the datum or the transaction, or build the list from those values.
+Keep the key in the validator as a constant and take the proof from the redeemer, as in [`usage.md`](./usage.md#groth16), which also shows how to [make the redeemer](./usage.md#making-the-redeemer). A valid proof only says that the prover knows an `a` for *some* `b` and `c`, so the validator has to check that the public inputs are the ones it wants: compare them with values from the datum or the transaction, or build the list from those values.
 
 ## Your own circuit
 
@@ -127,17 +138,19 @@ snarkjs plonk verify plonk_verification_key.json plonk_public.json plonk_proof.j
 Then, in the Aiken project, [`scripts/plonk_snarkjs_to_aiken.py`](../scripts/plonk_snarkjs_to_aiken.py) prints the constants:
 
 ```sh
-{
-  cat <<'END'
+python ../zk/scripts/plonk_snarkjs_to_aiken.py --vk ../plonk_verification_key.json \
+  --proof ../plonk_proof.json --public ../plonk_public.json
+```
+
+Make a file called `lib/multiplier_plonk.ak` with these contents, and paste the constants where the comment is:
+
+```aiken
 use common/blst_affine.{G1Infinity, G1Point, G2Point}
 use plonk/preinputs.{PlonkPreInputs, plonk_prepare_preinputs}
 use plonk/proofs.{PlonkProof, plonk_prepare_proof}
 use plonk/verifier.{verify_plonk}
 
-END
-  python ../zk/scripts/plonk_snarkjs_to_aiken.py --vk ../plonk_verification_key.json \
-    --proof ../plonk_proof.json --public ../plonk_public.json
-  cat <<'END'
+// Paste plonk_vkey, plonk_proof and plonk_pub_inputs here.
 
 fn check(inputs: List<Int>) -> Bool {
   let vk = plonk_prepare_preinputs(plonk_vkey)
@@ -151,8 +164,11 @@ test plonk_proof_verifies() {
 test plonk_wrong_output_is_rejected() {
   !check([64, 7])
 }
-END
-} > lib/multiplier_plonk.ak
+```
+
+Then, as before:
+
+```sh
 aiken fmt
 aiken check
 ```
