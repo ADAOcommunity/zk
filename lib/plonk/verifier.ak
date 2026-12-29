@@ -254,3 +254,26 @@ fn inverses_ok(
       }
   }
 }
+
+/// Calls `inverses_ok` directly, because the inverses also feed the pairing
+/// check: an honest proof with one changed or missing is rejected either way.
+test inverses_ok_checks_values_and_count() {
+  let n = scalar.from_int(8)
+  let zeta = scalar.from_int(12345)
+  let gens = [scalar.from_int(1), scalar.from_int(5)]
+  let invs = list.map(
+    gens,
+    fn(g) {
+      scalar.scale(scalar.mul(n, scalar.sub(zeta, g)), scalar.field_prime - 2)
+    },
+  )
+  expect [first, second] = invs
+  let one = scalar.from_int(1)
+  and {
+    inverses_ok(invs, gens, n, zeta),
+    !inverses_ok([scalar.add(first, one), second], gens, n, zeta),
+    !inverses_ok([first, scalar.add(second, one)], gens, n, zeta),
+    !inverses_ok([first], gens, n, zeta),
+    !inverses_ok([first, second, second], gens, n, zeta),
+  }
+}

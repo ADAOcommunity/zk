@@ -3,7 +3,7 @@
 - **Module:** `lib/plonk/{preinputs,proofs,compressed,transcript,verifier}.ak`
 - **Status:** Functional, tested, unaudited
 - **Test results:**
-  - `aiken check` 15/15 in `tests/plonk_tests`, 13/13 in `tests/plonk_props`, 10/10 in `tests/plonk_compressed_tests`, plus 15/15 in the closely-related `tests/point_tests` and 4/4 in `tests/point_props`
+  - `aiken check` 15/15 in `tests/plonk_tests`, 13/13 in `tests/plonk_props`, 10/10 in `tests/plonk_compressed_tests`, 1/1 in `plonk/verifier`, plus 15/15 in the closely-related `tests/point_tests` and 4/4 in `tests/point_props`
   - `aiken fmt` clean
   - `aiken build` succeeds
 
@@ -116,6 +116,8 @@ Fifteen tests in `tests/plonk_tests.ak` exercise this module directly, against o
 The challenge test covers something no verification test can: an honest proof verifies whatever `u` is, since `u` only batches two opening checks that each hold on their own, so a verifier that hashed the wrong bytes for it would still accept every honest proof.
 
 `tests/plonk_compressed_tests.ak` (10 tests) covers the compressed path with its own proof, for the SnarkJS fixture's circuit and key. The proof verifies; changing an input, an evaluation or any of the nine commitments is rejected; and the key's points and the two opening commitments go into the transcript as given. The SnarkJS fixture, compressed, is rejected, and so is a key from one path with a proof from the other. An `x` at or above `p`, a point of the wrong length and an evaluation outside `[0, r)` don't decode.
+
+`inverses_ok_checks_values_and_count`, in `verifier.ak` itself, covers the Lagrange-inverse check directly: the right inverses pass, and changing either value, leaving one out or adding one fails. Verifying a whole proof can't show this for a changed or missing inverse, because the inverses also feed the pairing check, which rejects an honest proof either way.
 
 `tests/point_tests.ak` (15 further tests) directly exercises `common/blst_affine.ak`'s compression and curve-membership helpers against this same fixture's proof and verification-key points, closing the loop on the affine points described in §5. Three of them cover `g2_affine_valid` ([#15](https://github.com/ADAOcommunity/zk/issues/15)), using the standard G2 generator since recovering random G2 points from their compressed bytes would need an Fp2 square root: the generator, its negation and the fixture's `x2` are valid and the first two compress to the builtin's bytes; a changed `y` component, a component at or above `p`, a flag bit already set, and an extra leading zero byte are rejected; and compressing a wrong `y` fails.
 
