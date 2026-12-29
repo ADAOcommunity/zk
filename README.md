@@ -10,7 +10,7 @@ This implementation is designed for Plutus v3, leveraging its built-in BLS12-381
 
 ## Status
 
-All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 109/109 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
+All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 117/117 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
 
 ### Groth16
 
@@ -32,7 +32,7 @@ Status: Optimizing
 
 The Plonk implementation ([`lib/plonk`](./lib/plonk)) is loosely based on perturbing's [plutus-plonk-example](https://github.com/perturbing/plutus-plonk-example), with several optimizations and restructuring to improve performance and clarity, a batched KZG opening, and a Keccak-256 Fiat–Shamir transcript hashed the way SnarkJS hashes it, so proofs from stock SnarkJS verify. It's tested against a proof made with SnarkJS 0.8.0, including rejection of tampered proofs and mismatched public inputs, and [`scripts/plonk_snarkjs_to_aiken.py`](./scripts/plonk_snarkjs_to_aiken.py) converts SnarkJS's key and proof files into this library's types. [`lib/plonk/compressed.ak`](./lib/plonk/compressed.ak) takes keys and proofs as compressed points, for provers that hash them that way. [Implementation report](./docs/plonk-implementation-report.md).
 
-In a validator with a fixed key, a verification measures about 4.92M memory and 6.70B CPU at 2 public inputs, and each further input adds about 1.86M memory and 0.61B CPU, so it fits Cardano's per-transaction budget only up to 6 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
+In a validator with a fixed key, a verification measures about 4.91M memory and 6.72B CPU at 2 public inputs, and each further input adds about 1.87M memory and 0.62B CPU, so it fits Cardano's per-transaction budget only up to 6 public inputs (§7 of the implementation report) — hence "Optimizing" rather than "Complete."
 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
@@ -114,7 +114,7 @@ Each implementation report in `docs/` documents what's actually built, how it de
 
 ### Prerequisites
 
-- [Aiken](https://aiken-lang.org) v1.1.21, the version CI pins, targeting Plutus V3
+- [Aiken](https://aiken-lang.org) v1.1.24, the version CI pins, targeting Plutus V3
 - For Groth16 or PLONK, a prover and a trusted setup for your circuit, such as circom and SnarkJS: this library only verifies
 - Familiarity with ZKP systems and Cardano validators
 
@@ -126,7 +126,7 @@ Add the package to your Aiken project, pinned to a commit (or a release tag once
 aiken packages add adaocommunity/zk --version <commit>
 ```
 
-With Aiken v1.1.21, use `aiken-lang/stdlib` 3.x: that compiler can't build stdlib 4. [`docs/usage.md`](./docs/usage.md#install) has the `aiken.toml` entry and details.
+It uses `aiken-lang/stdlib` v4.0.0, which `aiken new` puts in a new project. [`docs/usage.md`](./docs/usage.md#install) has the `aiken.toml` entry and details.
 
 ### Verify a proof
 

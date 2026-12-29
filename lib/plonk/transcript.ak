@@ -82,30 +82,24 @@ pub fn challenges_to_zeta(
   z: HashedPoint,
   t: List<HashedPoint>,
 ) -> (State<Scalar>, State<Scalar>, State<Scalar>, State<Scalar>) {
-  let pub_input_bytes =
-    list.map(pub_inputs, fn(x) { scalar.to_bytes(scalar.from_int(x)) })
-  let beta =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [
-          key_points,
-          ..list.concat(pub_input_bytes, list.map(abc, hashed_bytes))
-        ],
-      ),
-    )
+  let pub_input_bytes = list.map(
+    pub_inputs,
+    fn(x) { scalar.to_bytes(scalar.from_int(x)) },
+  )
+  let beta = scalar.from_bytes(
+    concat_and_keccak_256(
+      [key_points, ..list.concat(pub_input_bytes, list.map(abc, hashed_bytes))],
+    ),
+  )
   let gamma = scalar.from_bytes(keccak_256(scalar.to_bytes(beta)))
-  let alpha =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [scalar.to_bytes(beta), scalar.to_bytes(gamma), z.bytes],
-      ),
-    )
-  let zeta =
-    scalar.from_bytes(
-      concat_and_keccak_256(
-        [scalar.to_bytes(alpha), ..list.map(t, hashed_bytes)],
-      ),
-    )
+  let alpha = scalar.from_bytes(
+    concat_and_keccak_256(
+      [scalar.to_bytes(beta), scalar.to_bytes(gamma), z.bytes],
+    ),
+  )
+  let zeta = scalar.from_bytes(
+    concat_and_keccak_256([scalar.to_bytes(alpha), ..list.map(t, hashed_bytes)]),
+  )
   (beta, gamma, alpha, zeta)
 }
 

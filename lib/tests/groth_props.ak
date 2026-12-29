@@ -67,8 +67,11 @@ pub fn update_at(xs: List<Int>, index: Int, f: fn(Int) -> Int) -> List<Int> {
 test prop_groth_rejects_changed_input(
   (index, delta) via fuzz.tuple(fuzz.int_between(0, 1), nonzero_scalar()),
 ) {
-  let inputs =
-    update_at(groth_inputs, index, fn(x) { ( x + delta ) % field_prime })
+  let inputs = update_at(
+    groth_inputs,
+    index,
+    fn(x) { ( x + delta ) % field_prime },
+  )
   !verify_compressed(groth_vk, groth_proof, inputs)
 }
 
@@ -78,23 +81,13 @@ test prop_groth_rejects_replaced_proof_point(
   (which, k) via fuzz.tuple(fuzz.int_between(0, 2), nonzero_scalar()),
 ) {
   let s = scalar.from_int(k)
-  let proof =
-    if which == 0 {
-      CompressedProof {
-        ..groth_proof,
-        a: g1.compress(g1.scale(g1.generator, s)),
-      }
-    } else if which == 1 {
-      CompressedProof {
-        ..groth_proof,
-        b: g2.compress(g2.scale(g2.generator, s)),
-      }
-    } else {
-      CompressedProof {
-        ..groth_proof,
-        c: g1.compress(g1.scale(g1.generator, s)),
-      }
-    }
+  let proof = if which == 0 {
+    CompressedProof { ..groth_proof, a: g1.compress(g1.scale(g1.generator, s)) }
+  } else if which == 1 {
+    CompressedProof { ..groth_proof, b: g2.compress(g2.scale(g2.generator, s)) }
+  } else {
+    CompressedProof { ..groth_proof, c: g1.compress(g1.scale(g1.generator, s)) }
+  }
   !verify_compressed(groth_vk, proof, groth_inputs)
 }
 
@@ -135,12 +128,11 @@ test prop_groth_rejects_input_out_of_field(
     fuzz.bool(),
   ),
 ) {
-  let shift =
-    if below {
-      -k * field_prime
-    } else {
-      k * field_prime
-    }
+  let shift = if below {
+    -k * field_prime
+  } else {
+    k * field_prime
+  }
   let inputs = update_at(groth_inputs, index, fn(x) { x + shift })
   !verify_compressed(groth_vk, groth_proof, inputs)
 }

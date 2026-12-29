@@ -13,7 +13,7 @@ How to add the verifiers to an Aiken project, call each one from a validator, an
 
 ## Install
 
-Use Aiken v1.1.21, the version CI pins, with Plutus V3.
+Use Aiken v1.1.24, the version CI pins, with Plutus V3.
 
 Add the package to your project with
 
@@ -26,7 +26,7 @@ or add it to `aiken.toml` by hand, next to the standard library:
 ```toml
 [[dependencies]]
 name = "aiken-lang/stdlib"
-version = "3.0.0"
+version = "v4.0.0"
 source = "github"
 
 [[dependencies]]
@@ -36,7 +36,7 @@ source = "github"
 ```
 
 - `version` takes a commit, a tag or a branch. Pin a commit, or a release tag once there is one: `main` moves, and any change to the library changes your validator's script and its hash.
-- Use `aiken-lang/stdlib` 3.x; the library is built against 3.0.0. Aiken v1.1.21 can't compile stdlib 4, which uses syntax added in v1.1.24: `aiken check` stops with a parser error in `cardano/value.ak`, with or without this library. `aiken new` puts 4.0.0 in a new project, so change it with `aiken packages upgrade aiken-lang/stdlib --version 3.0.0`. [#42](https://github.com/ADAOcommunity/zk/issues/42) tracks moving to v1.1.24 and stdlib 4.
+- The library is built against `aiken-lang/stdlib` v4.0.0, which `aiken new` puts in a new project. stdlib 4 needs Aiken v1.1.24 or later: older versions stop with a parser error in `cardano/value.ak`.
 - Import modules by their path, as the examples below do: `groth/groth`, `plonk/verifier`, `bullet/bullet` and so on. The paths aren't namespaced, so a folder of your own named `groth/`, `plonk/`, `bullet/`, `common/` or `tests/` can clash with them.
 
 ## Verification keys
@@ -161,10 +161,10 @@ validator plonk_gate {
 }
 ```
 
-With the key from the tests, this compiles to 6,591 bytes.
+With the key from the tests, this compiles to 6,550 bytes.
 
 - `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. It prints only the constants, so add the `common/blst_affine`, `plonk/preinputs` and `plonk/proofs` imports they use, as above, and run `aiken fmt`. `--help` lists the options, including the constants' names. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
-- Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,604 bytes, over the 16,384-byte transaction limit.
+- Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,567 bytes, over the 16,384-byte transaction limit.
 - To make a redeemer, print it from Aiken as for [Groth16](#making-the-redeemer), with the proof and inputs that the PLONK script prints:
 
   ```aiken
@@ -193,7 +193,7 @@ verify_plonk(vk, redeemer.public_inputs, proof)
 - `python scripts/plonk_snarkjs_to_aiken.py --compressed` prints these types from SnarkJS-format files.
 - **Compressing a SnarkJS proof doesn't make it verify this way.** Its challenges came from each point's `y`, which compression drops. Use the affine types for SnarkJS.
 - Prepare the key and the proof with the same module. Mixing the two rejects every honest proof.
-- A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,071 bytes this way.
+- A proof is smaller: 664 bytes as `Data` for the test proof, against 1,150 for the SnarkJS one. With the key from the tests, the example validator above compiles to 5,041 bytes this way.
 - Stock SnarkJS doesn't use this transcript. The first version of perturbing's SnarkJS fork does ([`snarkjs-cardano` at `5e84e29`](https://github.com/perturbing/snarkjs-cardano/tree/5e84e29)), and the test proof was made with it; [`test-fixtures.md`](./test-fixtures.md#plonk-compressed-points) has the commands. Since May 2024 the fork's `plonk prove` uses Blake2b-224, which this library doesn't support.
 
 ## Bulletproofs
@@ -222,7 +222,7 @@ validator range_gate {
 }
 ```
 
-This compiles to 2,888 bytes. Calling `setup(8)` costs about 2B CPU, but holding its result as a constant made a validator of 22,647 bytes, over the transaction limit.
+This compiles to 2,879 bytes. Calling `setup(8)` costs about 2B CPU, but holding its result as a constant made a validator of 22,647 bytes, over the transaction limit.
 
 - The commitment here is a 48-byte compressed G1 point in the datum. Why the validator should trust that commitment (who wrote the datum, or how it was computed) is up to your application.
 - The library's prover, `generate_proof`, is written in Aiken, and there is no prover in another language yet. It needs every blinding factor from the caller, and they must be truly random: anyone who can guess them can read the value ([Bulletproofs report](./bulletproofs-implementation-report.md) §8).
@@ -230,17 +230,17 @@ This compiles to 2,888 bytes. Calling `setup(8)` costs about 2B CPU, but holding
 
 ## Costs
 
-A transaction's scripts together may use at most 14M memory units and 10B CPU units, and a transaction may be at most 16,384 bytes. Figures measured with Aiken v1.1.21, for the verifier calls alone:
+A transaction's scripts together may use at most 14M memory units and 10B CPU units, and a transaction may be at most 16,384 bytes. Figures measured with Aiken v1.1.24, for the verifier calls alone:
 
 | Verifier | What runs | Memory | CPU |
 |---|---|---|---|
 | Groth16, 2 public inputs | `verify_compressed` | 89.6K | 2.80B |
-| PLONK, 2 public inputs | the three calls in the example above | 4.92M | 6.70B |
-| PLONK, 2 public inputs, compressed points | the three calls in [Compressed points](#compressed-points) | 4.52M | 6.52B |
-| PLONK, each further input, either way | | +1.86M | +0.61B |
-| Bulletproofs, `n = 8` | `setup(8)` and `verify` | 3.16M | 7.81B |
+| PLONK, 2 public inputs | the three calls in the example above | 4.91M | 6.72B |
+| PLONK, 2 public inputs, compressed points | the three calls in [Compressed points](#compressed-points) | 4.52M | 6.53B |
+| PLONK, each further input, either way | | +1.87M | +0.62B |
+| Bulletproofs, `n = 8` | `setup(8)` and `verify` | 3.14M | 7.81B |
 
-PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.23M memory and 0.28B CPU. The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
+PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.14M memory and 0.26B CPU. The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
 
 ## Reference
 
@@ -291,7 +291,7 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **`unknown module 'groth/groth'` (or another of this library's modules).** Check the `[[dependencies]]` entry ([Install](#install)). A `version` from before the package moved to the repo root, in December 2026, has no `lib/` at the root, so Aiken finds no modules in it.
 
-**The transaction is over budget.** Check the [Costs](#costs): PLONK grows by about 0.61B CPU per public input, and Bulletproofs hasn't been measured past `n = 8` here; one respondent to the developer feedback measured 9.25B CPU at `n = 16` and 16.41B at `n = 32` ([#38](https://github.com/ADAOcommunity/zk/issues/38)). The limits cover every script in the transaction together.
+**The transaction is over budget.** Check the [Costs](#costs): PLONK grows by about 0.62B CPU per public input, and Bulletproofs hasn't been measured past `n = 8` here; one respondent to the developer feedback measured 9.25B CPU at `n = 16` and 16.41B at `n = 32` ([#38](https://github.com/ADAOcommunity/zk/issues/38)). The limits cover every script in the transaction together.
 
 **The script is too large.** A key held as a prepared constant makes the script grow past the 16,384-byte limit: keep the PLONK key as a `PlonkPreInputs` and call `plonk_prepare_preinputs` in the validator, and call `setup` in the validator for Bulletproofs ([PLONK](#plonk), [Bulletproofs](#bulletproofs)).
 
@@ -305,8 +305,8 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **`aiken build` refuses a validator that takes a `BulletproofVerificationKey` as its redeemer, datum or parameter.** That's on purpose: the key must come from `setup` ([Verification keys](#verification-keys)).
 
-**`aiken check` exits with 1 and prints no error.** Aiken prints compile errors only to a terminal. Run it in one rather than through a pipe or a captured shell.
+**`aiken check` exits with 1 and prints no error.** Aiken before v1.1.24 prints compile errors only to a terminal. Use v1.1.24, or run it in a terminal rather than through a pipe or a captured shell.
 
-**The compiler crashes with no message.** Aiken v1.1.21 was seen to crash on an anonymous function with a multi-statement body passed to `list.map`; move the body into a named function ([Bulletproofs report](./bulletproofs-implementation-report.md) §7).
+**`aiken build` crashes with "BLS12-381 G1 points are not supported for flat encoding".** Aiken v1.1.24 does this when a validator computes a point from constants inside a function, such as `g1.hash_to_group` on fixed bytes, and `aiken check` still passes. Make the point a module constant (`const h = g1.hash_to_group(…)`), as `bullet/bullet` does. The fix is [merged](https://github.com/aiken-lang/aiken/pull/1476) but not in a release yet.
 
-**`aiken fmt` reformats the library's files.** Use Aiken v1.1.21. A feedback respondent reported that v1.1.24's formatter rejects the current code ([#42](https://github.com/ADAOcommunity/zk/issues/42)).
+Formatting is based on Aiken v1.1.24 formatting.

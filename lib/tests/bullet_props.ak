@@ -32,19 +32,15 @@ fn statement() -> Fuzzer<(Int, Int, ByteArray)> {
 /// Blinding factors derived from `seed`. Test-only: anyone who knows the seed
 /// can read the committed value back from the proof's `l_vec`.
 fn seeded_blinding(seed: ByteArray) -> ProofBlinding {
-  let draw =
-    fn(tag) {
-      scalar.from_bytes(crypto.blake2b_256(bytearray.concat(seed, tag)))
-    }
-  let draw_vec =
-    fn(tag) {
-      list.map(
-        list.range(0, n - 1),
-        fn(i) {
-          draw(bytearray.concat(tag, bytearray.from_int_big_endian(i, 4)))
-        },
-      )
-    }
+  let draw = fn(tag) {
+    scalar.from_bytes(crypto.blake2b_256(bytearray.concat(seed, tag)))
+  }
+  let draw_vec = fn(tag) {
+    list.map(
+      list.range(0, n - 1),
+      fn(i) { draw(bytearray.concat(tag, bytearray.from_int_big_endian(i, 4))) },
+    )
+  }
   ProofBlinding {
     alpha: draw("alpha"),
     rho: draw("rho"),
@@ -85,8 +81,11 @@ test prop_bullet_rejects_other_value(
   ((value, gamma, seed), delta) via fuzz.tuple(statement(), nonzero_scalar()),
 ) {
   let (vk, proof, _) = prove(value, gamma, seed)
-  let other =
-    commit_value(vk, ( value + delta ) % field_prime, scalar.from_int(gamma))
+  let other = commit_value(
+    vk,
+    ( value + delta ) % field_prime,
+    scalar.from_int(gamma),
+  )
   !verify(vk, other, proof)
 }
 
@@ -101,20 +100,18 @@ test prop_bullet_rejects_tampered_proof(
 ) {
   let (vk, proof, commitment) = prove(value, gamma, seed)
   let d = scalar.from_int(delta)
-  let bump_head =
-    fn(xs) {
-      when xs is {
-        [x, ..rest] -> [scalar.add(x, d), ..rest]
-        [] -> fail @"empty vector"
-      }
+  let bump_head = fn(xs) {
+    when xs is {
+      [x, ..rest] -> [scalar.add(x, d), ..rest]
+      [] -> fail @"empty vector"
     }
-  let tampered =
-    when which is {
-      0 -> BulletproofProof { ..proof, tau_x: scalar.add(proof.tau_x, d) }
-      1 -> BulletproofProof { ..proof, mu: scalar.add(proof.mu, d) }
-      2 -> BulletproofProof { ..proof, l_vec: bump_head(proof.l_vec) }
-      _ -> BulletproofProof { ..proof, r_vec: bump_head(proof.r_vec) }
-    }
+  }
+  let tampered = when which is {
+    0 -> BulletproofProof { ..proof, tau_x: scalar.add(proof.tau_x, d) }
+    1 -> BulletproofProof { ..proof, mu: scalar.add(proof.mu, d) }
+    2 -> BulletproofProof { ..proof, l_vec: bump_head(proof.l_vec) }
+    _ -> BulletproofProof { ..proof, r_vec: bump_head(proof.r_vec) }
+  }
   !verify(vk, commitment, tampered)
 }
 
@@ -159,33 +156,30 @@ test prop_bullet_uncompress_rejects_out_of_field_scalar(
   let (vk, proof, commitment) = prove(value, gamma, seed)
   let compressed = compress_proof(proof)
   let shift = k * field_prime
-  let shift_head =
-    fn(xs) {
-      when xs is {
-        [x, ..rest] -> [x + shift, ..rest]
-        [] -> fail @"empty vector"
+  let shift_head = fn(xs) {
+    when xs is {
+      [x, ..rest] -> [x + shift, ..rest]
+      [] -> fail @"empty vector"
+    }
+  }
+  let shifted = when which is {
+    0 ->
+      CompressedBulletproofProof {
+        ..compressed,
+        tau_x: compressed.tau_x + shift,
       }
-    }
-  let shifted =
-    when which is {
-      0 ->
-        CompressedBulletproofProof {
-          ..compressed,
-          tau_x: compressed.tau_x + shift,
-        }
-      1 ->
-        CompressedBulletproofProof { ..compressed, mu: compressed.mu + shift }
-      2 ->
-        CompressedBulletproofProof {
-          ..compressed,
-          l_vec: shift_head(compressed.l_vec),
-        }
-      _ ->
-        CompressedBulletproofProof {
-          ..compressed,
-          r_vec: shift_head(compressed.r_vec),
-        }
-    }
+    1 -> CompressedBulletproofProof { ..compressed, mu: compressed.mu + shift }
+    2 ->
+      CompressedBulletproofProof {
+        ..compressed,
+        l_vec: shift_head(compressed.l_vec),
+      }
+    _ ->
+      CompressedBulletproofProof {
+        ..compressed,
+        r_vec: shift_head(compressed.r_vec),
+      }
+  }
   verify(vk, commitment, uncompress_proof(shifted))
 }
 
@@ -205,13 +199,12 @@ test prop_bullet_uncompress_rejects_point_outside_subgroup(
   let (_, proof, _) = prove(value, gamma, seed)
   let compressed = compress_proof(proof)
   let p = point_outside_subgroup
-  let bad =
-    when which is {
-      0 -> CompressedBulletproofProof { ..compressed, a: p }
-      1 -> CompressedBulletproofProof { ..compressed, s: p }
-      2 -> CompressedBulletproofProof { ..compressed, t1: p }
-      _ -> CompressedBulletproofProof { ..compressed, t2: p }
-    }
+  let bad = when which is {
+    0 -> CompressedBulletproofProof { ..compressed, a: p }
+    1 -> CompressedBulletproofProof { ..compressed, s: p }
+    2 -> CompressedBulletproofProof { ..compressed, t1: p }
+    _ -> CompressedBulletproofProof { ..compressed, t2: p }
+  }
   let decoded = uncompress_proof(bad)
   list.any(
     [decoded.a, decoded.s, decoded.t1, decoded.t2],

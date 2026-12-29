@@ -1,6 +1,6 @@
 # Test fixtures
 
-Where the Groth16 and PLONK test vectors came from, and how to make more. The Bulletproofs tests need none: they build every proof with the module's own prover. To do this with a circuit of your own, start with [`circom-example.md`](./circom-example.md).
+Where the test vectors came from, and how to make more. To do this with a circuit of your own, start with [`circom-example.md`](./circom-example.md).
 
 CI runs [`scripts/check_fixtures.py`](../scripts/check_fixtures.py), which converts the SnarkJS files in `fixtures/` again and fails if the result no longer matches the constants in the tests.
 
@@ -156,3 +156,23 @@ python ../../scripts/plonk_snarkjs_to_aiken.py --compressed --proof build/proof.
 ```
 
 The fork's checkout takes about 230 MB. These are the commands that made the test proof, and the last one prints it as Aiken constants. The proof file holds each point's `x` and `y`, like stock SnarkJS's, and `--compressed` writes them in the encoding [Groth16](#this-repos-fixture) describes. Add `--vk verification_key.json` to print the key as well; the tests compress the SnarkJS fixture's key instead. Stock SnarkJS 0.8.0 rejects this proof and the fork rejects the stock one, as this library's two paths do.
+
+## Bulletproofs
+
+Used by `lib/tests/bullet_tests.ak`. The other Bulletproofs tests build their proofs as they run, with the module's own prover.
+
+**Source:** A commitment to 200 with blinding 12345, and a proof for it at `n = 8`, made by this library's `generate_proof` on Aiken v1.1.21. v1.1.24 gives the same bytes. They are there to catch changes, so replace them only after changing the protocol on purpose.
+
+**Making them again:** Add this test to `lib/tests/bullet_props.ak`, which has the seeded prover:
+
+```aiken
+test print_fixed_proof() {
+  let gamma = scalar.from_int(12345)
+  let proof = generate_proof(vk, 200, gamma, seeded_blinding("fixed proof"))
+  trace @"commitment": g1.compress(commit_value(vk, 200, gamma))
+  trace @"proof": compress_proof(proof)
+  True
+}
+```
+
+`aiken check -m print_fixed_proof` then prints both, with the proof's fields in the order `CompressedBulletproofProof` declares them.

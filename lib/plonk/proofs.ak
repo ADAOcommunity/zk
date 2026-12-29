@@ -85,14 +85,13 @@ pub fn plonk_prepare_proof(
   let t_low = hashed_affine(proof.t_low)
   let t_mid = hashed_affine(proof.t_mid)
   let t_high = hashed_affine(proof.t_high)
-  let (_, _, _, zeta) =
-    challenges_to_zeta(
-      preinputs.transcript_key,
-      pub_inputs,
-      [commitment_a, commitment_b, commitment_c],
-      commitment_z,
-      [t_low, t_mid, t_high],
-    )
+  let (_, _, _, zeta) = challenges_to_zeta(
+    preinputs.transcript_key,
+    pub_inputs,
+    [commitment_a, commitment_b, commitment_c],
+    commitment_z,
+    [t_low, t_mid, t_high],
+  )
 
   PreparedPlonkProof {
     commitment_a,

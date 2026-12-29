@@ -70,6 +70,17 @@ pub type ProofBlinding {
   s_r: List<State<Scalar>>,
 }
 
+// `setup`'s two fixed generators. They are module constants because Aiken
+// v1.1.24's `aiken build` crashes on a validator that hashes constants to a
+// point inside a function ("BLS12-381 G1 points are not supported for flat
+// encoding"), while `aiken check` passes. The fix is merged but not released:
+// https://github.com/aiken-lang/aiken/pull/1476
+const h_generator: G1Element =
+  g1.hash_to_group("h", bytearray.concat(protocol_id, "/base"))
+
+const u_generator: G1Element =
+  g1.hash_to_group("u", bytearray.concat(protocol_id, "/base"))
+
 /// Derive a deterministic, nothing-up-my-sleeve set of generators for an
 /// n-bit range proof. A validator must fix `n` itself, not read it from the
 /// transaction, or the prover chooses the range. Calling `setup` in the
@@ -81,32 +92,37 @@ pub fn setup(n: Int) -> BulletproofVerificationKey {
     fail @"n must be between 1 and max_n"
   } else {
     let g = g1.generator
-    let h = g1.hash_to_group("h", bytearray.concat(protocol_id, "/base"))
-    let u = g1.hash_to_group("u", bytearray.concat(protocol_id, "/base"))
     let indices = list.range(0, n - 1)
-    let g_vec =
-      list.map(
-        indices,
-        fn(i) {
-          g1.hash_to_group(
-            bytearray.from_int_big_endian(i, 4),
-            bytearray.concat(protocol_id, "/g_vec"),
-          )
-        },
-      )
-    let h_vec =
-      list.map(
-        indices,
-        fn(i) {
-          g1.hash_to_group(
-            bytearray.from_int_big_endian(i, 4),
-            bytearray.concat(protocol_id, "/h_vec"),
-          )
-        },
-      )
+    let g_vec = list.map(
+      indices,
+      fn(i) {
+        g1.hash_to_group(
+          bytearray.from_int_big_endian(i, 4),
+          bytearray.concat(protocol_id, "/g_vec"),
+        )
+      },
+    )
+    let h_vec = list.map(
+      indices,
+      fn(i) {
+        g1.hash_to_group(
+          bytearray.from_int_big_endian(i, 4),
+          bytearray.concat(protocol_id, "/h_vec"),
+        )
+      },
+    )
     let g_sum = list.foldl(g_vec, g1.zero, g1.add)
     let h_sum = list.foldl(h_vec, g1.zero, g1.add)
-    BulletproofVerificationKey { g, h, u, g_vec, h_vec, g_sum, h_sum, n }
+    BulletproofVerificationKey {
+      g,
+      h: h_generator,
+      u: u_generator,
+      g_vec,
+      h_vec,
+      g_sum,
+      h_sum,
+      n,
+    }
   }
 }
 
@@ -159,22 +175,23 @@ fn generate_proof_unchecked(
 
     let v_commit = commit_value(vk, value, gamma)
 
-    let a_point =
+    let a_point = g1.add(
+      g1.scale(vk.h, blinding.alpha),
+      g1.add(vector_commit(a_l, vk.g_vec), vector_commit(a_r, vk.h_vec)),
+    )
+    let s_point = g1.add(
+      g1.scale(vk.h, blinding.rho),
       g1.add(
-        g1.scale(vk.h, blinding.alpha),
-        g1.add(vector_commit(a_l, vk.g_vec), vector_commit(a_r, vk.h_vec)),
-      )
-    let s_point =
-      g1.add(
-        g1.scale(vk.h, blinding.rho),
-        g1.add(
-          vector_commit(blinding.s_l, vk.g_vec),
-          vector_commit(blinding.s_r, vk.h_vec),
-        ),
-      )
+        vector_commit(blinding.s_l, vk.g_vec),
+        vector_commit(blinding.s_r, vk.h_vec),
+      ),
+    )
 
-    let state1 =
-      transcript_absorb2(transcript_init(vk, v_commit), a_point, s_point)
+    let state1 = transcript_absorb2(
+      transcript_init(vk, v_commit),
+      a_point,
+      s_point,
+    )
     let y = hash_to_scalar(bytearray.concat(state1, "y"))
     let z = hash_to_scalar(bytearray.concat(state1, "z"))
 
@@ -185,42 +202,52 @@ fn generate_proof_unchecked(
 
     let l0 = list.map(a_l, fn(ai) { scalar.sub(ai, z) })
     let l1 = blinding.s_l
-    let r0 =
-      list.map3(
-        a_r,
-        y_pow,
-        two_pow,
-        fn(ari, yi, ti) {
-          scalar.add(scalar.mul(yi, scalar.add(ari, z)), scalar.mul(z2, ti))
-        },
-      )
+    let r0 = list.map3(
+      a_r,
+      y_pow,
+      two_pow,
+      fn(ari, yi, ti) {
+        scalar.add(scalar.mul(yi, scalar.add(ari, z)), scalar.mul(z2, ti))
+      },
+    )
     let r1 = list.map2(y_pow, blinding.s_r, scalar.mul)
 
-    let t1_coef =
-      scalar.add(scalar_inner_product(l0, r1), scalar_inner_product(l1, r0))
+    let t1_coef = scalar.add(
+      scalar_inner_product(l0, r1),
+      scalar_inner_product(l1, r0),
+    )
     let t2_coef = scalar_inner_product(l1, r1)
 
-    let t1_point =
-      g1.add(g1.scale(vk.g, t1_coef), g1.scale(vk.h, blinding.tau1))
-    let t2_point =
-      g1.add(g1.scale(vk.g, t2_coef), g1.scale(vk.h, blinding.tau2))
+    let t1_point = g1.add(
+      g1.scale(vk.g, t1_coef),
+      g1.scale(vk.h, blinding.tau1),
+    )
+    let t2_point = g1.add(
+      g1.scale(vk.g, t2_coef),
+      g1.scale(vk.h, blinding.tau2),
+    )
 
     let state2 = transcript_absorb2(state1, t1_point, t2_point)
     let x = hash_to_scalar(bytearray.concat(state2, "x"))
 
-    let l_vec =
-      list.map2(l0, l1, fn(l0i, l1i) { scalar.add(l0i, scalar.mul(x, l1i)) })
-    let r_vec =
-      list.map2(r0, r1, fn(r0i, r1i) { scalar.add(r0i, scalar.mul(x, r1i)) })
+    let l_vec = list.map2(
+      l0,
+      l1,
+      fn(l0i, l1i) { scalar.add(l0i, scalar.mul(x, l1i)) },
+    )
+    let r_vec = list.map2(
+      r0,
+      r1,
+      fn(r0i, r1i) { scalar.add(r0i, scalar.mul(x, r1i)) },
+    )
 
-    let tau_x =
+    let tau_x = scalar.add(
+      scalar.mul(z2, gamma),
       scalar.add(
-        scalar.mul(z2, gamma),
-        scalar.add(
-          scalar.mul(blinding.tau1, x),
-          scalar.mul(blinding.tau2, scalar.mul(x, x)),
-        ),
-      )
+        scalar.mul(blinding.tau1, x),
+        scalar.mul(blinding.tau2, scalar.mul(x, x)),
+      ),
+    )
     let mu = scalar.add(blinding.alpha, scalar.mul(blinding.rho, x))
 
     BulletproofProof {
@@ -252,30 +279,28 @@ fn derive_blinding(seed: ByteArray, n: Int) -> ProofBlinding {
   let tau1 = hash_to_scalar(bytearray.concat(seed, "tau1"))
   let tau2 = hash_to_scalar(bytearray.concat(seed, "tau2"))
   let indices = list.range(0, n - 1)
-  let s_l =
-    list.map(
-      indices,
-      fn(i) {
-        hash_to_scalar(
-          bytearray.concat(
-            seed,
-            bytearray.concat("s_l", bytearray.from_int_big_endian(i, 4)),
-          ),
-        )
-      },
-    )
-  let s_r =
-    list.map(
-      indices,
-      fn(i) {
-        hash_to_scalar(
-          bytearray.concat(
-            seed,
-            bytearray.concat("s_r", bytearray.from_int_big_endian(i, 4)),
-          ),
-        )
-      },
-    )
+  let s_l = list.map(
+    indices,
+    fn(i) {
+      hash_to_scalar(
+        bytearray.concat(
+          seed,
+          bytearray.concat("s_l", bytearray.from_int_big_endian(i, 4)),
+        ),
+      )
+    },
+  )
+  let s_r = list.map(
+    indices,
+    fn(i) {
+      hash_to_scalar(
+        bytearray.concat(
+          seed,
+          bytearray.concat("s_r", bytearray.from_int_big_endian(i, 4)),
+        ),
+      )
+    },
+  )
   ProofBlinding { alpha, rho, tau1, tau2, s_l, s_r }
 }
 
@@ -292,8 +317,11 @@ pub fn verify(
   } else if list.length(proof.l_vec) != vk.n || list.length(proof.r_vec) != vk.n {
     False
   } else {
-    let state1 =
-      transcript_absorb2(transcript_init(vk, v_commit), proof.a, proof.s)
+    let state1 = transcript_absorb2(
+      transcript_init(vk, v_commit),
+      proof.a,
+      proof.s,
+    )
     let y = hash_to_scalar(bytearray.concat(state1, "y"))
     let z = hash_to_scalar(bytearray.concat(state1, "z"))
     let state2 = transcript_absorb2(state1, proof.t1, proof.t2)
@@ -310,54 +338,46 @@ pub fn verify(
 
         let z2 = scalar.mul(z, z)
         let z3 = scalar.mul(z2, z)
-        let delta =
-          scalar.sub(
-            scalar.mul(scalar.sub(z, z2), sum_y),
-            scalar.mul(z3, sum_2),
-          )
+        let delta = scalar.sub(
+          scalar.mul(scalar.sub(z, z2), sum_y),
+          scalar.mul(z3, sum_2),
+        )
 
         let t_hat = scalar_inner_product(proof.l_vec, proof.r_vec)
 
         let lhs1 = g1.add(g1.scale(vk.g, t_hat), g1.scale(vk.h, proof.tau_x))
-        let rhs1 =
+        let rhs1 = g1.add(
+          g1.scale(v_commit, z2),
           g1.add(
-            g1.scale(v_commit, z2),
-            g1.add(
-              g1.scale(vk.g, delta),
-              g1.add(
-                g1.scale(proof.t1, x),
-                g1.scale(proof.t2, scalar.mul(x, x)),
-              ),
-            ),
-          )
+            g1.scale(vk.g, delta),
+            g1.add(g1.scale(proof.t1, x), g1.scale(proof.t2, scalar.mul(x, x))),
+          ),
+        )
         let check1 = g1.equal(lhs1, rhs1)
 
         let y_inv_pow = powers_of(y_inv, vk.n)
-        let h_prime =
-          list.map2(
-            vk.h_vec,
-            y_inv_pow,
-            fn(h_i, yi_inv) { g1.scale(h_i, yi_inv) },
-          )
-        let r_adj =
-          list.map2(
-            proof.r_vec,
-            two_pow,
-            fn(ri, ti) { scalar.sub(ri, scalar.mul(z2, ti)) },
-          )
+        let h_prime = list.map2(
+          vk.h_vec,
+          y_inv_pow,
+          fn(h_i, yi_inv) { g1.scale(h_i, yi_inv) },
+        )
+        let r_adj = list.map2(
+          proof.r_vec,
+          two_pow,
+          fn(ri, ti) { scalar.sub(ri, scalar.mul(z2, ti)) },
+        )
 
         let g_l_commit = vector_commit(proof.l_vec, vk.g_vec)
         let h_r_commit = vector_commit(r_adj, h_prime)
 
         let lhs2 = g1.add(proof.a, g1.scale(proof.s, x))
-        let rhs2 =
+        let rhs2 = g1.add(
+          g1.scale(vk.h, proof.mu),
           g1.add(
-            g1.scale(vk.h, proof.mu),
-            g1.add(
-              g_l_commit,
-              g1.add(h_r_commit, g1.scale(g1.sub(vk.g_sum, vk.h_sum), z)),
-            ),
-          )
+            g_l_commit,
+            g1.add(h_r_commit, g1.scale(g1.sub(vk.g_sum, vk.h_sum), z)),
+          ),
+        )
         let check2 = g1.equal(lhs2, rhs2)
 
         check1 && check2
@@ -455,10 +475,9 @@ fn hash_to_scalar(seed: ByteArray) -> State<Scalar> {
 }
 
 fn hash_to_scalar_loop(seed: ByteArray, counter: Int) -> State<Scalar> {
-  let digest =
-    crypto.blake2b_256(
-      bytearray.concat(seed, bytearray.from_int_big_endian(counter, 4)),
-    )
+  let digest = crypto.blake2b_256(
+    bytearray.concat(seed, bytearray.from_int_big_endian(counter, 4)),
+  )
   let n = bytearray.to_int_big_endian(digest)
   if n < scalar.field_prime {
     scalar.from_int(n)
@@ -568,11 +587,10 @@ test range_proof_fails_tampered_tau_x() {
   let value = 200
   let proof = generate_proof(vk, value, gamma, derive_blinding("seed-5", vk.n))
   let v_commit = commit_value(vk, value, gamma)
-  let tampered =
-    BulletproofProof {
-      ..proof,
-      tau_x: scalar.add(proof.tau_x, scalar.from_int(1)),
-    }
+  let tampered = BulletproofProof {
+    ..proof,
+    tau_x: scalar.add(proof.tau_x, scalar.from_int(1)),
+  }
   !verify(vk, v_commit, tampered)
 }
 
@@ -583,11 +601,10 @@ test range_proof_fails_tampered_l_vec() {
   let proof = generate_proof(vk, value, gamma, derive_blinding("seed-6", vk.n))
   let v_commit = commit_value(vk, value, gamma)
   expect [first, ..rest] = proof.l_vec
-  let tampered =
-    BulletproofProof {
-      ..proof,
-      l_vec: [scalar.add(first, scalar.from_int(1)), ..rest],
-    }
+  let tampered = BulletproofProof {
+    ..proof,
+    l_vec: [scalar.add(first, scalar.from_int(1)), ..rest],
+  }
   !verify(vk, v_commit, tampered)
 }
 
@@ -665,30 +682,27 @@ test compressed_proof_round_trip() {
 
 test uncompress_proof_rejects_tau_x_plus_r() fail {
   let (vk, v_commit, compressed) = compressed_fixture()
-  let shifted =
-    CompressedBulletproofProof {
-      ..compressed,
-      tau_x: compressed.tau_x + scalar.field_prime,
-    }
+  let shifted = CompressedBulletproofProof {
+    ..compressed,
+    tau_x: compressed.tau_x + scalar.field_prime,
+  }
   verify(vk, v_commit, uncompress_proof(shifted))
 }
 
 test uncompress_proof_rejects_negative_l_vec_entry() fail {
   let (vk, v_commit, compressed) = compressed_fixture()
   expect [first, ..rest] = compressed.l_vec
-  let shifted =
-    CompressedBulletproofProof {
-      ..compressed,
-      l_vec: [first - scalar.field_prime, ..rest],
-    }
+  let shifted = CompressedBulletproofProof {
+    ..compressed,
+    l_vec: [first - scalar.field_prime, ..rest],
+  }
   verify(vk, v_commit, uncompress_proof(shifted))
 }
 
 /// x = 1 is not the x-coordinate of any point on the curve.
 test uncompress_proof_rejects_point_off_curve() fail {
   let (_, _, compressed) = compressed_fixture()
-  let off_curve =
-    #"800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
+  let off_curve = #"800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001"
   let bad = CompressedBulletproofProof { ..compressed, t2: off_curve }
   g1.compress(uncompress_proof(bad).t2) == off_curve
 }

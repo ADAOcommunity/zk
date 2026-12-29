@@ -23,8 +23,11 @@ pub const bls12_381_half_prime: Int =
 
 /// Keccak-256 of the inputs joined in order.
 pub fn concat_and_keccak_256(inputs: List<ByteArray>) -> ByteArray {
-  let concatenated =
-    list.foldl(inputs, #"", fn(x, acc) { bytearray.concat(acc, x) })
+  let concatenated = list.foldl(
+    inputs,
+    #"",
+    fn(x, acc) { bytearray.concat(acc, x) },
+  )
   crypto.keccak_256(concatenated)
 }
 

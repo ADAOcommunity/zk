@@ -159,8 +159,7 @@ test compressed_plonk_verifies() {
 /// verifies whatever the last challenge, `u`, is, so only this test would
 /// catch a missing `w_omega_zeta`.
 test compressed_plonk_transcript_bytes() {
-  let key =
-    plonk_prepare_compressed_preinputs(test_compressed_plonk_vkey).transcript_key
+  let key = plonk_prepare_compressed_preinputs(test_compressed_plonk_vkey).transcript_key
   let proof = test_compressed_plonk_proof
   let prepared = prepare(proof)
   and {
@@ -178,12 +177,11 @@ test compressed_plonk_transcript_bytes() {
 test prop_compressed_plonk_rejects_changed_input(
   (index, delta) via fuzz.tuple(fuzz.int_between(0, 1), nonzero_scalar()),
 ) {
-  let inputs =
-    update_at(
-      test_compressed_pub_inputs,
-      index,
-      fn(x) { ( x + delta ) % field_prime },
-    )
+  let inputs = update_at(
+    test_compressed_pub_inputs,
+    index,
+    fn(x) { ( x + delta ) % field_prime },
+  )
   !verifies(test_compressed_plonk_vkey, test_compressed_plonk_proof, inputs)
 }
 
@@ -233,8 +231,9 @@ test compressed_snarkjs_proof_is_rejected() {
 /// rejected, both ways round, even for the same key and proof.
 test mixed_key_and_proof_paths_are_rejected() {
   let affine_key = plonk_prepare_preinputs(test_plonk_vkey)
-  let compressed_key =
-    plonk_prepare_compressed_preinputs(test_compressed_plonk_vkey)
+  let compressed_key = plonk_prepare_compressed_preinputs(
+    test_compressed_plonk_vkey,
+  )
   and {
     !verify_plonk(
       preinputs: affine_key,
@@ -265,11 +264,10 @@ test mixed_key_and_proof_paths_are_rejected() {
 /// encoding. `t_mid`'s `x` is small enough that `x + p` still fits beside the
 /// flag bits, and that second encoding must not decode.
 test compressed_plonk_rejects_x_above_p() fail {
-  let shifted =
-    bytearray.from_int_big_endian(
-      bytearray.to_int_big_endian(test_compressed_plonk_proof.t_mid) + p,
-      48,
-    )
+  let shifted = bytearray.from_int_big_endian(
+    bytearray.to_int_big_endian(test_compressed_plonk_proof.t_mid) + p,
+    48,
+  )
   hashed_bytes(
     prepare(
       CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: shifted },
@@ -282,11 +280,10 @@ const p: Int =
 
 /// An uncompressed point, `x` then `y`, doesn't decode.
 test compressed_plonk_rejects_wrong_length() fail {
-  let long =
-    bytearray.concat(
-      test_compressed_plonk_proof.t_mid,
-      test_compressed_plonk_proof.t_mid,
-    )
+  let long = bytearray.concat(
+    test_compressed_plonk_proof.t_mid,
+    test_compressed_plonk_proof.t_mid,
+  )
   hashed_bytes(
     prepare(CompressedPlonkProof { ..test_compressed_plonk_proof, t_mid: long }).t_mid,
   ) != #""
@@ -301,12 +298,11 @@ test prop_compressed_plonk_rejects_evaluation_out_of_field(
     fuzz.bool(),
   ),
 ) fail {
-  let shift =
-    if below {
-      -k * field_prime
-    } else {
-      k * field_prime
-    }
+  let shift = if below {
+    -k * field_prime
+  } else {
+    k * field_prime
+  }
   list.length(
     prepare(map_eval(test_compressed_plonk_proof, which, fn(x) { x + shift })).lagrange_inverses,
   ) > 0
