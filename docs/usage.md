@@ -309,4 +309,4 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **`aiken build` crashes with "BLS12-381 G1 points are not supported for flat encoding".** Aiken v1.1.24 does this when a validator computes a point from constants inside a function, such as `g1.hash_to_group` on fixed bytes, and `aiken check` still passes. Make the point a module constant (`const h = g1.hash_to_group(…)`), as `bullet/bullet` does. The fix is [merged](https://github.com/aiken-lang/aiken/pull/1476) but not in a release yet.
 
-**`aiken fmt` reformats the library's files.** Use Aiken v1.1.24. Its formatter lays code out differently from v1.1.21's.
+Formatting is based on Aiken v1.1.24 formatting.
