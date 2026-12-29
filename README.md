@@ -88,16 +88,19 @@ lib/
   common/   Shared helpers: BLS12-381 constants, transcript hash and sums
             (common.ak), affine point checks and compression (blst_affine.ak),
             and the public-input and proof-scalar range checks (inputs.ak)
-  tests/    Unit tests for groth and plonk (bullet's unit tests live alongside
-            bullet.ak), property-based tests for all three (*_props.ak),
-            and tests for the common helpers (common_tests.ak)
+  tests/    Unit tests for all three verifiers (*_tests.ak), property-based
+            tests (*_props.ak), and tests for the common helpers
+            (common_tests.ak, inputs_tests.ak, point_tests.ak). The other
+            unit tests are inside the modules, where they can use private
+            functions: most of bullet's, in bullet.ak, and one of plonk's, in
+            verifier.ak
 validators/ An example validator for each proof system, which CI builds and tests
 docs/
   step-by-step.md                       Protocol-level walkthrough of all three systems
   groth16-implementation-report.md      Architecture, design decisions, security argument
   plonk-implementation-report.md          "
   bulletproofs-implementation-report.md   "
-  test-fixtures.md                      Where the Groth16 and PLONK test vectors came from
+  test-fixtures.md                      Where the test vectors came from
   usage.md                              Install, examples, reference and troubleshooting
   circom-example.md                     From a circom circuit to a proof verified in Aiken
 fixtures/   The circuits, keys and proofs made for the tests, as SnarkJS writes them
