@@ -115,7 +115,7 @@ aiken check
 
 ## 6. Use it in a validator
 
-Keep the key in the validator as a constant and take the proof from the redeemer, as in [`usage.md`](./usage.md#groth16), which also shows how to [make the redeemer](./usage.md#making-the-redeemer). A valid proof only says that the prover knows an `a` for *some* `b` and `c`, so the validator has to check that the public inputs are the ones it wants: compare them with values from the datum or the transaction, or build the list from those values.
+Keep the key in the validator as a constant and take the proof from the redeemer, as in [`usage.md`](./usage.md#groth16), which also shows how to [make the redeemer](./usage.md#making-the-redeemer). A valid proof only says that the prover knows an `a` for *some* `b` and `c`, so the validator has to check that the public inputs are the ones it wants: compare them with values from the datum or the transaction, or build the list from those values. It also has to stop somebody else from copying the proof. [`validators/groth_claim.ak`](../validators/groth_claim.ak) does both, with a circuit that adds the recipient's key hash to this one.
 
 ## Your own circuit
 

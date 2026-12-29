@@ -10,7 +10,7 @@ This implementation is designed for Plutus v3, leveraging its built-in BLS12-381
 
 ## Status
 
-All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 117/117 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
+All three verifiers are functional, covered by unit and property-based tests, and build cleanly (`aiken check` / `aiken build`, 134/134 tests passing). Both SNARK verifiers check the count and range of their public inputs, and the PLONK and Bulletproofs proof decoders reject any proof scalar outside `[0, r)`. Known issues are tracked as [open issues](https://github.com/ADAOcommunity/zk/issues), and the ones a test can show are pinned by `known_issue_*` tests. Each is **verification-only**: proof generation, circuit compilation, and (for Groth16/PLONK) trusted setup are assumed to happen off-chain, using external tooling this library does not provide. Full architecture, security arguments, and known limitations for each are written up in [`docs/`](./docs).
 
 ### Groth16
 
@@ -21,6 +21,7 @@ The Groth16 implementation ([`lib/groth`](./lib/groth)) is largely based on Modu
 - [x] Generic Groth16 proof verifier system
 - [x] Onchain verification tests
 - [x] Worked example with circom and SnarkJS ([`docs/circom-example.md`](./docs/circom-example.md))
+- [x] Example validator ([`validators/groth_claim.ak`](./validators/groth_claim.ak))
 
 Wishlist:
 
@@ -37,6 +38,7 @@ In a validator with a fixed key, a verification measures about 4.91M memory and 
 - [x] Generic Plonk proof verifier system
 - [x] Onchain verification tests
 - [x] Worked example with circom and SnarkJS ([`docs/circom-example.md`](./docs/circom-example.md#the-same-circuit-with-plonk))
+- [x] Example validator ([`validators/plonk_claim.ak`](./validators/plonk_claim.ak))
 
 Wishlist:
 
@@ -51,6 +53,7 @@ The Bulletproofs implementation ([`lib/bullet`](./lib/bullet)) is the only one o
 
 - [x] Generic Bulletproofs range-proof verifier and reference prover
 - [x] Onchain verification tests, including boundary values and tamper rejection
+- [x] Example validator ([`validators/range_gate.ak`](./validators/range_gate.ak))
 
 Wishlist:
 
@@ -88,6 +91,7 @@ lib/
   tests/    Unit tests for groth and plonk (bullet's unit tests live alongside
             bullet.ak), property-based tests for all three (*_props.ak),
             and tests for the common helpers (common_tests.ak)
+validators/ An example validator for each proof system, which CI builds and tests
 docs/
   step-by-step.md                       Protocol-level walkthrough of all three systems
   groth16-implementation-report.md      Architecture, design decisions, security argument
@@ -130,7 +134,7 @@ It uses `aiken-lang/stdlib` v4.0.0, which `aiken new` puts in a new project. [`d
 
 ### Verify a proof
 
-A spending validator that checks a Groth16 proof against a key fixed in the script:
+The smallest spending validator that checks a Groth16 proof against a key fixed in the script:
 
 ```aiken
 use cardano/transaction.{OutputReference, Transaction}
@@ -166,6 +170,8 @@ validator groth_gate {
   }
 }
 ```
+
+On its own that isn't enough: anyone can copy the proof from a pending transaction, and the spender picks the public inputs. [`validators/groth_claim.ak`](./validators/groth_claim.ak) is a fuller example that builds the inputs from the datum and ties the proof to the person who signs. There's one for [PLONK](./validators/plonk_claim.ak) and one for [Bulletproofs](./validators/range_gate.ak) too. They show the pattern and aren't meant to hold real funds.
 
 [`docs/usage.md`](./docs/usage.md) covers the PLONK and Bulletproofs verifiers, where keys come from and how to pin them, costs, every public function, and troubleshooting. [`docs/circom-example.md`](./docs/circom-example.md) goes from writing a circuit to verifying its proof in your own Aiken project, and [`docs/test-fixtures.md`](./docs/test-fixtures.md) shows how the test keys and proofs were made.
 

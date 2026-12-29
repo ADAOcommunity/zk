@@ -85,7 +85,12 @@ validator groth_gate {
 }
 ```
 
-With the full key from the tests, this validator compiles to 3,420 bytes. A real one would also check what the public inputs mean for the transaction, for example that an input equals a value in the datum.
+With the full key from the tests, this validator compiles to 3,420 bytes.
+
+**A real validator needs two more things**, and [`validators/groth_claim.ak`](../validators/groth_claim.ak) shows both:
+
+- **It decides the public inputs.** Here the spender picks them, so a proof of any true statement unlocks the output. The example builds the list from the datum and the redeemer's recipient.
+- **It ties the proof to who may use it.** A proof is visible as soon as its transaction is submitted, and anyone can copy it into their own. In the example the recipient's key hash is a public input, and that key has to sign.
 
 - `alpha` is a 48-byte G1 point; `beta`, `gamma` and `delta` are 96-byte G2 points; `vkIC` holds one 48-byte G1 point per public input plus one, `IC_0` first. In the proof, `a` and `c` are G1 and `b` is G2.
 - Points use the ZCash compressed encoding, and SnarkJS writes decimal coordinates. `python scripts/groth16_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file; add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. [`circom-example.md`](./circom-example.md) uses it from start to finish, and [`test-fixtures.md`](./test-fixtures.md#this-repos-fixture) gives the encoding and the field names, for writing your own.
@@ -161,7 +166,7 @@ validator plonk_gate {
 }
 ```
 
-With the key from the tests, this compiles to 6,550 bytes.
+With the key from the tests, this compiles to 6,550 bytes. As with [Groth16](#groth16), a real validator has to decide the public inputs and tie the proof to who may use it: [`validators/plonk_claim.ak`](../validators/plonk_claim.ak) is the same example with a PLONK proof.
 
 - `python scripts/plonk_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file. Add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. It prints only the constants, so add the `common/blst_affine`, `plonk/preinputs` and `plonk/proofs` imports they use, as above, and run `aiken fmt`. `--help` lists the options, including the constants' names. Each point becomes a `G1Affine` or `G2Affine` with 48-byte big-endian coordinates, and the fields follow SnarkJS's: `Qm` … `Qc` → `q_m` … `q_c`, `S1` … `S3` → `s_sig1` … `s_sig3`, `X_2` → `x2`; in the proof, `A`, `B`, `C`, `Z`, `T1` … `T3`, `Wxi`, `Wxiw` → `commitment_a` … `w_omega_zeta`, and `eval_a` … `eval_zw` → `a_eval` … `z_omega`.
 - Keep the key as above and prepare it in the validator. A validator holding the prepared key as a constant (`const vk = plonk_prepare_preinputs(vkey)`) compiles to 33,567 bytes, over the 16,384-byte transaction limit.
@@ -224,6 +229,7 @@ validator range_gate {
 
 This compiles to 2,879 bytes. Calling `setup(8)` costs about 2B CPU, but holding its result as a constant made a validator of 22,647 bytes, over the transaction limit.
 
+- Anyone can copy the proof from a pending transaction and spend the output with it. [`validators/range_gate.ak`](../validators/range_gate.ak) also needs the owner's signature.
 - The commitment here is a 48-byte compressed G1 point in the datum. Why the validator should trust that commitment (who wrote the datum, or how it was computed) is up to your application.
 - The library's prover, `generate_proof`, is written in Aiken, and there is no prover in another language yet. It needs every blinding factor from the caller, and they must be truly random: anyone who can guess them can read the value ([Bulletproofs report](./bulletproofs-implementation-report.md) §8).
 - `setup` accepts `n` from 1 to 64, but cost has only been measured at `n = 8` here ([#38](https://github.com/ADAOcommunity/zk/issues/38)).
@@ -240,7 +246,17 @@ A transaction's scripts together may use at most 14M memory units and 10B CPU un
 | PLONK, each further input, either way | | +1.87M | +0.62B |
 | Bulletproofs, `n = 8` | `setup(8)` and `verify` | 3.14M | 7.81B |
 
-PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.14M memory and 0.26B CPU. The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
+PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.14M memory and 0.26B CPU.
+
+The example validators cost a little more, because they also read the datum and check a signature. Compiled, and run on a whole transaction with one input and one output:
+
+| Validator | Size | Memory | CPU |
+|---|---|---|---|
+| [`groth_claim`](../validators/groth_claim.ak) | 3,505 bytes | 0.12M | 2.81B |
+| [`plonk_claim`](../validators/plonk_claim.ak) | 6,595 bytes | 5.01M | 6.75B |
+| [`range_gate`](../validators/range_gate.ak) | 2,969 bytes | 3.36M | 8.10B |
+
+The implementation reports have the breakdowns: [Groth16](./groth16-implementation-report.md), [PLONK](./plonk-implementation-report.md) §7, [Bulletproofs](./bulletproofs-implementation-report.md).
 
 ## Reference
 
@@ -307,6 +323,6 @@ Shared helpers the verifiers call, which a validator rarely needs: `check_public
 
 **`aiken check` exits with 1 and prints no error.** Aiken before v1.1.24 prints compile errors only to a terminal. Use v1.1.24, or run it in a terminal rather than through a pipe or a captured shell.
 
-**`aiken build` crashes with "BLS12-381 G1 points are not supported for flat encoding".** Aiken v1.1.24 does this when a validator computes a point from constants inside a function, such as `g1.hash_to_group` on fixed bytes, and `aiken check` still passes. Make the point a module constant (`const h = g1.hash_to_group(…)`), as `bullet/bullet` does. The fix is [merged](https://github.com/aiken-lang/aiken/pull/1476) but not in a release yet.
+**`aiken build` crashes with "BLS12-381 G1 points are not supported for flat encoding".** Aiken v1.1.24 does this when a validator computes a point from constants inside a function, such as `g1.hash_to_group` on fixed bytes, and `aiken check` still passes. Make the point a module constant (`const h = g1.hash_to_group(…)`), as `bullet/bullet` does. CI builds [`validators/range_gate.ak`](../validators/range_gate.ak), which would fail if this came back. The fix is [merged](https://github.com/aiken-lang/aiken/pull/1476) but not in a release yet.
 
 **`aiken fmt` reformats the library's files.** Use Aiken v1.1.24. Its formatter lays code out differently from v1.1.21's.
