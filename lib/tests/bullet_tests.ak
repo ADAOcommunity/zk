@@ -14,10 +14,10 @@ use bullet/bullet.{
 /// says how to make them again. If a test here fails, commitments and proofs
 /// made with earlier versions may no longer verify, so don't replace these
 /// unless that is intended.
-const fixed_commitment: ByteArray =
+pub const fixed_commitment: ByteArray =
   #"934082b833449358d0e24a72602a0e6814c6805a18e770f7bedaa73af7e116757d5e0cff9db4240012f71b3afb97d399"
 
-const fixed_proof: CompressedBulletproofProof =
+pub const fixed_proof: CompressedBulletproofProof =
   CompressedBulletproofProof {
     a: #"95ac68762afbf8c5568fb48debf002a31aabf2518b239cef8cc612ae7dd6ec131d0c3e985a5c3b0e52f16e9462549269",
     s: #"814c79c46748d8501a2788524b278bec3d584281971b7591f607e0ce5e7373d8b3f9d75fa46a4dd3266e6781d145273e",
