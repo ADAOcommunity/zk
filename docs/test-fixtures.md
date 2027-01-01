@@ -2,7 +2,7 @@
 
 Where the test vectors came from, and how to make more. To do this with a circuit of your own, start with [`circom-example.md`](./circom-example.md).
 
-CI runs [`scripts/check_fixtures.py`](../scripts/check_fixtures.py), which converts the SnarkJS files in `fixtures/` again and fails if the result no longer matches the constants in the tests.
+CI runs [`scripts/check_fixtures.py`](../scripts/check_fixtures.py), which converts the SnarkJS files in `fixtures/` again and fails if the result no longer matches the constants in the tests and the example validators.
 
 ## Groth16
 
@@ -169,17 +169,22 @@ Used by the tests in `validators/groth_claim.ak` and `validators/plonk_claim.ak`
 
 **Setup:** The same one-party ceremony as the other fixtures, at power 8, so both keys are fit for tests only.
 
-**Making another proof for the same keys:** Put the new inputs in `fixtures/claim/input.json`. Then, from `fixtures/claim/`:
+**Making another proof for the same keys:** In `fixtures/claim/`, make a `build` folder, and in it a file called `input.json` with the new inputs:
+
+```json
+{"a": "13", "b": "5", "recipient": "1064301162546332972957282690145644145414265466434273735855322670261"}
+```
+
+Then, from `fixtures/claim/`:
 
 ```sh
-mkdir -p build
 circom claim.circom --r1cs --wasm -p bls12381 -o build
-snarkjs groth16 fullprove input.json build/claim_js/claim.wasm groth16/claim.zkey groth16/proof.json groth16/public.json
-snarkjs groth16 verify groth16/verification_key.json groth16/public.json groth16/proof.json
-snarkjs plonk fullprove input.json build/claim_js/claim.wasm plonk/claim.zkey plonk/proof.json plonk/public.json
-snarkjs plonk verify plonk/verification_key.json plonk/public.json plonk/proof.json
-python ../../scripts/groth16_snarkjs_to_aiken.py --proof groth16/proof.json --proof-name claim_proof
-python ../../scripts/plonk_snarkjs_to_aiken.py --proof plonk/proof.json --proof-name claim_proof
+snarkjs groth16 fullprove build/input.json build/claim_js/claim.wasm groth16/claim.zkey build/groth16_proof.json build/groth16_public.json
+snarkjs groth16 verify groth16/verification_key.json build/groth16_public.json build/groth16_proof.json
+snarkjs plonk fullprove build/input.json build/claim_js/claim.wasm plonk/claim.zkey build/plonk_proof.json build/plonk_public.json
+snarkjs plonk verify plonk/verification_key.json build/plonk_public.json build/plonk_proof.json
+python ../../scripts/groth16_snarkjs_to_aiken.py --proof build/groth16_proof.json --public build/groth16_public.json
+python ../../scripts/plonk_snarkjs_to_aiken.py --proof build/plonk_proof.json --public build/plonk_public.json
 ```
 
 ## Bulletproofs

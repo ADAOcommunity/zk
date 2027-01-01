@@ -92,6 +92,8 @@ With the full key from the tests, this validator compiles to 3,420 bytes.
 - **It decides the public inputs.** Here the spender picks them, so a proof of any true statement unlocks the output. The example builds the list from the datum and the redeemer's recipient.
 - **It ties the proof to who may use it.** A proof is visible as soon as its transaction is submitted, and anyone can copy it into their own. In the example the recipient's key hash is a public input, and that key has to sign.
 
+**List the signer in the transaction too.** A signature on its own doesn't reach the script: `extra_signatories` holds only the required signers named in the transaction body. When you build the transaction, add the recipient's key hash (for `range_gate`, the owner's) to its required signers, then sign with that key. The ledger rejects a transaction that a required signer hasn't signed.
+
 - `alpha` is a 48-byte G1 point; `beta`, `gamma` and `delta` are 96-byte G2 points; `vkIC` holds one 48-byte G1 point per public input plus one, `IC_0` first. In the proof, `a` and `c` are G1 and `b` is G2.
 - Points use the ZCash compressed encoding, and SnarkJS writes decimal coordinates. `python scripts/groth16_snarkjs_to_aiken.py --vk verification_key.json` prints the key from SnarkJS's file; add `--proof proof.json` and `--public public.json` to print a proof and its inputs too, for tests. [`circom-example.md`](./circom-example.md) uses it from start to finish, and [`test-fixtures.md`](./test-fixtures.md#this-repos-fixture) gives the encoding and the field names, for writing your own.
 - Public inputs go in SnarkJS's `public.json` order: the circuit's outputs, then its public inputs. There must be exactly one per `vkIC` entry after the first, each in `[0, r)`, where `r` is the order of the scalar field, or `verify_compressed` returns `False`.
@@ -229,7 +231,7 @@ validator range_gate {
 
 This compiles to 2,879 bytes. Calling `setup(8)` costs about 2B CPU, but holding its result as a constant made a validator of 22,647 bytes, over the transaction limit.
 
-- Anyone can copy the proof from a pending transaction and spend the output with it. [`validators/range_gate.ak`](../validators/range_gate.ak) also needs the owner's signature.
+- Anyone can copy the proof from a pending transaction and spend the output with it. [`validators/range_gate.ak`](../validators/range_gate.ak) also needs the owner to sign, as a [required signer](#groth16).
 - The commitment here is a 48-byte compressed G1 point in the datum. Why the validator should trust that commitment (who wrote the datum, or how it was computed) is up to your application.
 - The library's prover, `generate_proof`, is written in Aiken, and there is no prover in another language yet. It needs every blinding factor from the caller, and they must be truly random: anyone who can guess them can read the value ([Bulletproofs report](./bulletproofs-implementation-report.md) §8).
 - `setup` accepts `n` from 1 to 64, but cost has only been measured at `n = 8` here ([#38](https://github.com/ADAOcommunity/zk/issues/38)).
@@ -248,7 +250,7 @@ A transaction's scripts together may use at most 14M memory units and 10B CPU un
 
 PLONK therefore fits a transaction only up to 6 public inputs. Decoding the Bulletproofs proof and commitment from a redeemer and datum adds about 0.14M memory and 0.26B CPU.
 
-The example validators cost a little more, because they also read the datum and check a signature. Compiled, and run on a whole transaction with one input and one output:
+The example validators cost a little more, because they also read the datum and check a signature. Compiled, and run on a whole transaction with one input and one output (`python scripts/check_validators.py` prints these again):
 
 | Validator | Size | Memory | CPU |
 |---|---|---|---|
