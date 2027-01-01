@@ -17,6 +17,7 @@ use aiken/crypto.{VerificationKeyHash}
 use aiken/primitive/bytearray
 use cardano/address
 use cardano/assets
+use cardano/script_context.{ScriptContext, Spending}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
@@ -100,6 +101,8 @@ validator plonk_claim {
     let public_inputs = [product, bytearray.to_int_big_endian(recipient)]
 
     and {
+      // `extra_signatories` holds the required signers that the transaction
+      // lists, and the ledger checks that each of them signed it.
       list.has(self.extra_signatories, recipient),
       verify_plonk(
         key,
@@ -170,6 +173,10 @@ pub const claim_proof: PlonkProof =
     z_omega: 18236273590071615932511056447095908482489365419490489185771658281270123813999,
   }
 
+// The public values SnarkJS wrote for the proof, in its public.json.
+pub const claim_inputs: List<Int> =
+  [63, 1064301162546332972957282690145644145414265466434273735855322670261]
+
 const own_ref =
   OutputReference {
     transaction_id: #"5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
@@ -200,6 +207,11 @@ fn claim_tx(product: Int, to: ByteArray, signers: List<ByteArray>) {
     fee: 1_000_000,
     extra_signatories: signers,
   }
+}
+
+/// The public inputs of the transaction below are the ones the proof was made for.
+test public_inputs_match_snarkjs() {
+  claim_inputs == [63, bytearray.to_int_big_endian(recipient)]
 }
 
 test recipient_can_claim() {
@@ -259,6 +271,51 @@ test missing_datum_fails() fail {
     None,
     ClaimRedeemer { recipient, proof: claim_proof },
     own_ref,
+    claim_tx(63, recipient, [recipient]),
+  )
+}
+
+// --- Contexts for the compiled script ------------------------------------
+//
+// scripts/check_validators.py runs the script in plutus.json on each of these.
+// The name says whether it has to accept or reject.
+
+/// What the ledger passes the script to spend the locked output.
+fn context(redeemer: ClaimRedeemer, self: Transaction) -> Data {
+  let datum: Data = Claim { product: 63 }
+  let context: Data = ScriptContext {
+    transaction: self,
+    redeemer,
+    info: Spending { output: own_ref, datum: Some(datum) },
+  }
+  context
+}
+
+pub fn accepts_the_recipient() -> Data {
+  context(
+    ClaimRedeemer { recipient, proof: claim_proof },
+    claim_tx(63, recipient, [recipient]),
+  )
+}
+
+pub fn rejects_a_missing_signature() -> Data {
+  context(
+    ClaimRedeemer { recipient, proof: claim_proof },
+    claim_tx(63, recipient, []),
+  )
+}
+
+pub fn rejects_a_copied_proof() -> Data {
+  context(
+    ClaimRedeemer { recipient: thief, proof: claim_proof },
+    claim_tx(63, thief, [thief]),
+  )
+}
+
+pub fn rejects_a_tampered_proof() -> Data {
+  let proof = PlonkProof { ..claim_proof, a_eval: claim_proof.a_eval + 1 }
+  context(
+    ClaimRedeemer { recipient, proof },
     claim_tx(63, recipient, [recipient]),
   )
 }

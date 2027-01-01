@@ -18,6 +18,7 @@ use aiken/crypto/bls12_381/g1
 use bullet/bullet.{CompressedBulletproofProof, setup, uncompress_proof, verify}
 use cardano/address
 use cardano/assets
+use cardano/script_context.{ScriptContext, Spending}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction,
 }
@@ -41,6 +42,8 @@ validator range_gate {
     and {
       // The proof isn't tied to a transaction, so anyone could copy it. The
       // signature is what stops them from spending the output with it.
+      // `extra_signatories` holds the required signers that the transaction
+      // lists, and the ledger checks that each of them signed it.
       list.has(self.extra_signatories, owner),
       // `setup`'s 8 is the range, 2^8. Fix it here: read from the transaction,
       // it would let the spender choose the range.
@@ -128,4 +131,39 @@ test tampered_proof_fails() {
 test missing_datum_fails() fail {
   let datum = Sealed { owner, commitment: fixed_commitment }
   range_gate.spend(None, fixed_proof, own_ref, unlock_tx(datum, owner))
+}
+
+// --- Contexts for the compiled script ------------------------------------
+//
+// scripts/check_validators.py runs the script in plutus.json on each of these.
+// The name says whether it has to accept or reject.
+
+/// What the ledger passes the script to spend the locked output.
+fn context(redeemer: CompressedBulletproofProof, self: Transaction) -> Data {
+  let datum: Data = Sealed { owner, commitment: fixed_commitment }
+  let context: Data = ScriptContext {
+    transaction: self,
+    redeemer,
+    info: Spending { output: own_ref, datum: Some(datum) },
+  }
+  context
+}
+
+pub fn accepts_the_owner() -> Data {
+  let datum = Sealed { owner, commitment: fixed_commitment }
+  context(fixed_proof, unlock_tx(datum, owner))
+}
+
+pub fn rejects_a_copied_proof() -> Data {
+  let datum = Sealed { owner, commitment: fixed_commitment }
+  context(fixed_proof, unlock_tx(datum, thief))
+}
+
+pub fn rejects_a_tampered_proof() -> Data {
+  let datum = Sealed { owner, commitment: fixed_commitment }
+  let proof = CompressedBulletproofProof {
+    ..fixed_proof,
+    mu: fixed_proof.mu + 1,
+  }
+  context(proof, unlock_tx(datum, owner))
 }

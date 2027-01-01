@@ -39,15 +39,18 @@ CHECKS = [
         " --proof-name test_compressed_plonk_proof",
         "lib/tests/plonk_compressed_tests.ak",
     ),
-    # No --public: the validators build the public inputs themselves.
+    # The validators build the public inputs themselves. Their tests compare those
+    # with these constants.
     (
         f"groth16_snarkjs_to_aiken.py --vk {CLAIM}/groth16/verification_key.json"
-        f" --proof {CLAIM}/groth16/proof.json --vk-name vk --proof-name claim_proof",
+        f" --proof {CLAIM}/groth16/proof.json --public {CLAIM}/groth16/public.json"
+        " --vk-name vk --proof-name claim_proof --public-name claim_inputs",
         "validators/groth_claim.ak",
     ),
     (
         f"plonk_snarkjs_to_aiken.py --vk {CLAIM}/plonk/verification_key.json"
-        f" --proof {CLAIM}/plonk/proof.json --vk-name vk --proof-name claim_proof",
+        f" --proof {CLAIM}/plonk/proof.json --public {CLAIM}/plonk/public.json"
+        " --vk-name vk --proof-name claim_proof --public-name claim_inputs",
         "validators/plonk_claim.ak",
     ),
 ]
