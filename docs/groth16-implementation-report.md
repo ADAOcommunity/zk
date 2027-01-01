@@ -94,7 +94,7 @@ All six unit tests measure almost identically: ~89.6K to ~90.1K memory units and
 - **No trusted-setup tooling.** This module consumes a `VerifierKey` but has no way to generate or attest to one; that must come from an external, circuit-specific ceremony this package neither runs nor audits.
 - **No on-chain prover, by design (§5).** Proof generation is out of scope; a production integration needs its own off-chain Groth16 prover (e.g. `snarkjs`, `arkworks`, or a `gnark` toolchain) feeding this verifier.
 - **Only two verification keys have been exercised in tests**, both with `n_public = 2`. Larger `vkIC` vectors (more public inputs) are structurally supported by `derive`'s recursion but are unbenchmarked for execution-unit cost.
-- **No on-chain entry point yet.** Like the other two modules in this package, how a validator obtains and trusts a given `VerifierKey`/proof pair (datum/redeemer wiring) is separate, follow-on work.
+- **The example validator is only a pattern.** [`validators/groth_claim.ak`](../validators/groth_claim.ak) shows one safe way to pin the key, build the public inputs and tie a proof to its recipient, and CI builds and tests it. Its circuit is a toy, and how a real application gets and trusts its key and inputs is still up to that application.
 - **No external cryptographic audit.** As with the rest of this package, internal design review only; not a substitute for a formal audit before mainnet or high-value use.
 
 ## 9. Conclusion

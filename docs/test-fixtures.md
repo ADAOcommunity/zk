@@ -2,7 +2,7 @@
 
 Where the test vectors came from, and how to make more. To do this with a circuit of your own, start with [`circom-example.md`](./circom-example.md).
 
-CI runs [`scripts/check_fixtures.py`](../scripts/check_fixtures.py), which converts the SnarkJS files in `fixtures/` again and fails if the result no longer matches the constants in the tests.
+CI runs [`scripts/check_fixtures.py`](../scripts/check_fixtures.py), which converts the SnarkJS files in `fixtures/` again and fails if the result no longer matches the constants in the tests and the example validators.
 
 ## Groth16
 
@@ -157,9 +157,39 @@ python ../../scripts/plonk_snarkjs_to_aiken.py --compressed --proof build/proof.
 
 The fork's checkout takes about 230 MB. These are the commands that made the test proof, and the last one prints it as Aiken constants. The proof file holds each point's `x` and `y`, like stock SnarkJS's, and `--compressed` writes them in the encoding [Groth16](#this-repos-fixture) describes. Add `--vk verification_key.json` to print the key as well; the tests compress the SnarkJS fixture's key instead. Stock SnarkJS 0.8.0 rejects this proof and the fork rejects the stock one, as this library's two paths do.
 
+## The claim circuit, for the example validators
+
+Used by the tests in `validators/groth_claim.ak` and `validators/plonk_claim.ak`, which also hold its two keys.
+
+**Source:** Everything is in [`fixtures/claim/`](../fixtures/claim): the circuit and its input, and in `groth16/` and `plonk/` the proving key `claim.zkey` with SnarkJS's `verification_key.json`, `proof.json` and `public.json`. They were made with SnarkJS 0.8.0 and circom 2.2.3, and SnarkJS accepts both proofs.
+
+**Circuit:** `claim.circom` computes `c = a · b` with `a` and `b` private, and takes `recipient` as a public input. It also squares `recipient`, which puts it in a constraint. The public values are `[c, recipient]`. The statement is a toy, since `a = 1` and `b = c` always works.
+
+**Input:** `a = 9`, `b = 7`, and as `recipient` the key hash `0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5`, read as a big-endian number. That is how the validators read a key hash, and `python -c "print(int('<key hash>', 16))"` prints it.
+
+**Setup:** The same one-party ceremony as the other fixtures, at power 8, so both keys are fit for tests only.
+
+**Making another proof for the same keys:** In `fixtures/claim/`, make a `build` folder, and in it a file called `input.json` with the new inputs:
+
+```json
+{"a": "13", "b": "5", "recipient": "1064301162546332972957282690145644145414265466434273735855322670261"}
+```
+
+Then, from `fixtures/claim/`:
+
+```sh
+circom claim.circom --r1cs --wasm -p bls12381 -o build
+snarkjs groth16 fullprove build/input.json build/claim_js/claim.wasm groth16/claim.zkey build/groth16_proof.json build/groth16_public.json
+snarkjs groth16 verify groth16/verification_key.json build/groth16_public.json build/groth16_proof.json
+snarkjs plonk fullprove build/input.json build/claim_js/claim.wasm plonk/claim.zkey build/plonk_proof.json build/plonk_public.json
+snarkjs plonk verify plonk/verification_key.json build/plonk_public.json build/plonk_proof.json
+python ../../scripts/groth16_snarkjs_to_aiken.py --proof build/groth16_proof.json --public build/groth16_public.json
+python ../../scripts/plonk_snarkjs_to_aiken.py --proof build/plonk_proof.json --public build/plonk_public.json
+```
+
 ## Bulletproofs
 
-Used by `lib/tests/bullet_tests.ak`. The other Bulletproofs tests build their proofs as they run, with the module's own prover.
+Used by `lib/tests/bullet_tests.ak` and `validators/range_gate.ak`. The other Bulletproofs tests build their proofs as they run, with the module's own prover.
 
 **Source:** A commitment to 200 with blinding 12345, and a proof for it at `n = 8`, made by this library's `generate_proof` on Aiken v1.1.21. v1.1.24 gives the same bytes. They are there to catch changes, so replace them only after changing the protocol on purpose.
 

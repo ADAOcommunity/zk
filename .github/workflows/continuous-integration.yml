@@ -16,4 +16,8 @@ jobs:
       - run: aiken fmt --check
       - run: aiken check -D
       - run: aiken build
+      # The committed blueprint must match, or its script hashes would be wrong.
+      # `git diff` skips untracked files, so check that it's committed too.
+      - run: git ls-files --error-unmatch plutus.json && git diff --exit-code plutus.json
       - run: python3 scripts/check_fixtures.py
+      - run: python3 scripts/check_validators.py

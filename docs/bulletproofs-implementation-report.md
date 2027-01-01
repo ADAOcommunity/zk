@@ -87,7 +87,7 @@ Measured at `n = 8` with Aiken v1.1.24: its script size, and the cost of one cal
 | `bullet.setup(8)` called in the validator | 2,879 bytes | 3.28M memory, 8.08B CPU |
 | `const vk = bullet.setup(8)` | 22,647 bytes | 3.12M memory, 6.09B CPU |
 
-Aiken evaluates a constant at compile time, which saves the 2B CPU that `setup` costs, but embeds the key in the script: at `n = 8` that is over the 16,384-byte transaction limit, and at `n = 2` it is still 11,190 bytes. Calling `setup` in the validator is the option that fits. The validator was built to measure it and is not part of the package.
+Aiken evaluates a constant at compile time, which saves the 2B CPU that `setup` costs, but embeds the key in the script: at `n = 8` that is over the 16,384-byte transaction limit, and at `n = 2` it is still 11,190 bytes. Calling `setup` in the validator is the option that fits. The validator was built to measure it and is not part of the package. [`validators/range_gate.ak`](../validators/range_gate.ak) is a fuller version that is: it also needs the owner's signature, and CI builds and tests it.
 
 **Commitment.** `commit_value` builds `V = g^value · h^gamma`, a standard Pedersen commitment. It fails unless `0 <= value < r`, where `r` is the order of the scalar field: exponents are taken mod `r`, so without the check `value + k·r`, a negative amount included, would give the same `V` as `value` and match its range proof ([#16](https://github.com/ADAOcommunity/zk/issues/16)).
 
